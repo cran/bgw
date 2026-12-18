@@ -2169,7 +2169,7 @@
     !  ***  LAST LINE OF dparck_m FOLLOWS  ***
     END SUBROUTINE dparck_m
 
-     SUBROUTINE RHO(NEED, F, NOBS, &
+     SUBROUTINE mle_rho_prob_mode(NEED, F, NOBS, &
 	  &  NF, XN, R, RD, RHOI, RHOR, W)
       ! bind(C, name="rho_")
 	  ! FIX ME I need to review what the differences are between
@@ -2330,5 +2330,73 @@
     RETURN
 ! *** LAST LINE OF PCMRHO FOLLOWS ***
   ! END SUBROUTINE CM_MLE_RHO_F
+  END SUBROUTINE mle_rho_prob_mode
+
+     SUBROUTINE mle_rho_logProb_mode(NEED, F, NOBS, &
+      &  NF, XN, R, RD, RHOI, RHOR, W)
+! Added in 0.1.6. Maximum likelihood with r_sub_i = log(Prob), i.e., rho_sub_i(r) = -r.
+! Then rho' = -1 and the true second derivative, RD(I,1), is 0. W(I) = 1 makes the Gauss-Newton
+! matrix the BHHH matrix, as in mle_rho_prob_mode. drglg allows W and RD to differ: the ADJUST Y
+! block after label 140 accounts for it in the secant update. The objective, gradient and BHHH
+! matrix are those of mle_rho_prob_mode, but Prob and 1/Prob**2 are never formed, so they cannot
+! underflow or overflow.
+! XN (nuisance parameters), RHOI and RHOR are not used; they are part of the calling sequence.
+    use, intrinsic :: iso_c_binding
+    use ieee_arithmetic
+    implicit none
+
+    integer(kind = c_int), INTENT (IN)         :: NEED(2)
+    integer(kind = c_int), INTENT (IN)         :: NOBS
+    integer(kind = c_int), INTENT (IN OUT)     :: NF
+    integer(kind = c_int), INTENT (IN OUT)     :: RHOI(*)
+    real(kind = c_double), INTENT (IN OUT)     :: F
+    real(kind = c_double), INTENT (IN)         :: XN(*)
+    real(kind = c_double), INTENT (IN OUT)     :: RHOR(*)
+    real(kind = c_double), INTENT (IN OUT)     :: R(*)
+    real(kind = c_double), INTENT (IN OUT)     :: RD(NOBS,*)
+    real(kind = c_double), INTENT (IN OUT)     :: W(NOBS)
+
+    integer(kind = c_int) :: IOBS
+
+    IF (NEED(1) .EQ. 1) THEN
+       F = 0.D0
+       DO IOBS = 1, NOBS
+          F = F - R(IOBS)
+       END DO
+       IF (ieee_is_nan(F)) NF = 0
+    ELSE
+       DO IOBS = 1, NOBS
+          R(IOBS)    = -1.D0
+          W(IOBS)    =  1.D0
+          RD(IOBS,1) =  0.D0
+       END DO
+    ENDIF
+    RETURN
+  END SUBROUTINE mle_rho_logProb_mode
+
+     SUBROUTINE mle_rho(NEED, F, NOBS, NF, XN, R, RD, RHOI, RHOR, W)
+! Added in 0.1.6. The criterion function for maximum likelihood. RHOI(2), set by bgw_mle, selects
+! the implementation: 0 = mle_rho_prob_mode (r_sub_i = Prob), 1 = mle_rho_logProb_mode
+! (r_sub_i = log(Prob)).
+    use, intrinsic :: iso_c_binding
+    implicit none
+    integer(kind = c_int)  :: NEED(2), NOBS, NF, RHOI(*)
+    real(kind = c_double)  :: F, XN(*), R(*), RD(NOBS,*), RHOR(*), W(NOBS)
+    IF (RHOI(2) .EQ. 1) THEN
+       CALL mle_rho_logProb_mode(NEED, F, NOBS, NF, XN, R, RD, RHOI, RHOR, W)
+    ELSE
+       CALL mle_rho_prob_mode(NEED, F, NOBS, NF, XN, R, RD, RHOI, RHOR, W)
+    ENDIF
+  END SUBROUTINE mle_rho
+
+     SUBROUTINE RHO(NEED, F, NOBS, NF, XN, R, RD, RHOI, RHOR, W)
+! Added in 0.1.6. Called by drglg, which is unchanged. This is the place to select the estimator.
+! Maximum likelihood (mle_rho) is the only one now. To add another, write its version of mle_rho
+! and choose between them here, for example with a new element RHOI(3) set in R.
+    use, intrinsic :: iso_c_binding
+    implicit none
+    integer(kind = c_int)  :: NEED(2), NOBS, NF, RHOI(*)
+    real(kind = c_double)  :: F, XN(*), R(*), RD(NOBS,*), RHOR(*), W(NOBS)
+    CALL mle_rho(NEED, F, NOBS, NF, XN, R, RD, RHOI, RHOR, W)
   END SUBROUTINE RHO
 ! end module

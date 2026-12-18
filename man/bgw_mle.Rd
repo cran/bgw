@@ -4,14 +4,27 @@
 \alias{bgw_mle}
 \title{bgw_mle}
 \usage{
-bgw_mle(calcR, betaStart, calcJ = NULL, bgw_settings = NULL, calcJ_type = NULL)
+bgw_mle(
+  calcR,
+  betaStart,
+  calcJ = NULL,
+  bgw_settings = NULL,
+  calcJ_type = NULL,
+  calcR_type = NULL
+)
 }
 \arguments{
 \item{calcR}{Function that computes an n-vector (R) of model residuals for a p-vector of
 (numeric) parameters beta (the first argument). (The beta vector can be named or unnamed.)
-Because bgw_mle performs maximum likelihood estimation (MLE), R_i is the likelihood
-(probability) of the ith observation, and the estimate is the value of beta that minimizes the
-negative log-likelihood NLL = -Sum_i [log(R_i)].}
+In the general BGW framework R_i is a generalized residual for the ith observation. Because
+bgw_mle performs maximum likelihood estimation (MLE), R_i is the likelihood (probability) of
+the ith observation, and the estimate is the value of beta that minimizes the
+negative log-likelihood NLL = -Sum_i [log(R_i)].
+By default (probability mode), calcR returns the likelihoods R_i. In log mode, calcR must
+return log(R_i) instead. Log mode requires two further inputs: the setting
+\code{mle_rho_type = "rho_logProb_mode"} in bgw_settings, and the argument
+\code{calcR_type = "log_probability"}. If calcJ is supplied, it must return derivatives of
+log(R_i) (see calcJ_type). See "Probability mode and log mode" under Details.}
 
 \item{betaStart}{Vector of initial starting values for beta. Can be either a named or unnamed
 vector.}
@@ -105,12 +118,23 @@ supplied as well.}
                    iterations equal to 0, and a variance-covariance matrix based on the BHHH
                    matrix (NULL if that matrix is singular). Requires vcHessianMethod = "bhhh"
                    or "none". Default is FALSE.
+                 \item\strong{\code{mle_rho_type}}: Character. Selects the operating
+                   mode: "rho_prob_mode" (the default) if BGW is to work with R_i, or
+                   "rho_logProb_mode" if it is to work with log(R_i). With "rho_logProb_mode",
+                   calcR must return log(R_i), and calcR_type = "log_probability" is required. See
+                   "Probability mode and log mode" under Details. Any other value is an error.
+                   Added in version 0.1.6.
                }}
 
 \item{calcJ_type}{Character. Should be supplied whenever calcJ is supplied: \code{"probability"}
 if calcJ returns derivatives of R_i, or \code{"log_probability"} if it returns derivatives of
 log(R_i). See Details. If omitted, \code{"log_probability"} is assumed (see "Version 0.1.4 and
 earlier" under Details). Ignored if calcJ is NULL.}
+
+\item{calcR_type}{Character. What calcR returns: \code{"probability"} for the likelihoods R_i, or
+\code{"log_probability"} for log(R_i). It must agree with the setting mle_rho_type (see
+bgw_settings): \code{"log_probability"} is required with "rho_logProb_mode", and is an error
+otherwise. In the default mode it can be omitted. Added in version 0.1.6.}
 }
 \value{
 model object of class 'bgw_mle'. Output of a bgw maximum likelihood estimation procedure.
@@ -174,7 +198,7 @@ model object of class 'bgw_mle'. Output of a bgw maximum likelihood estimation p
 }
 \description{
 Performs maximum likelihood estimation (MLE) for the user-provided model
-defined in \code{calcR}. Version 0.1.5.
+defined in \code{calcR}. Version 0.1.6.
 }
 \details{
 This function has been written to provide an R-based interface to Fortran estimation
@@ -195,13 +219,41 @@ generalized method of moments, etc.).
 Remark: Following the convention in the numerical optimization literature, BGW minimizes the
 objective function. That is, bgw_mle minimizes the negative-log-likelihood for the model calcR.
 
+\subsection{Probability mode and log mode}{
+Starting with version 0.1.6, bgw has two operating modes. In probability mode (the default) it
+works with the likelihoods R_i, as in earlier versions. In log mode it works with their
+logarithms, log(R_i). Log mode is intended for models in which the likelihoods are too small (or
+too large) for accurate computation, as can happen when each R_i is a product of many
+probabilities. Both modes maximize the same log-likelihood.
+
+The setting \code{mle_rho_type} in bgw_settings selects the mode, and the functions supplied by
+the caller must match it:
+\tabular{lll}{
+   \tab \strong{Probability mode} \tab \strong{Log mode} \cr
+  mle_rho_type \tab "rho_prob_mode" (the default) \tab "rho_logProb_mode" \cr
+  calcR returns \tab R_i \tab log(R_i) \cr
+  calcR_type \tab "probability", or omitted \tab "log_probability" (required) \cr
+  calcJ returns, if calcJ_type = "probability" \tab derivatives of R_i \tab not allowed \cr
+  calcJ returns, if calcJ_type = "log_probability" \tab derivatives of log(R_i) \tab derivatives of log(R_i) \cr
+}
+The last two rows apply only if calcJ, which is optional, is supplied. If calcJ_type is then
+omitted, "log_probability" is assumed in both modes. Values of mle_rho_type, calcR_type and
+calcJ_type that do not match the table are errors. Calls written for earlier versions use probability mode and give the same results as
+before.
+
+Very small likelihoods can also be a sign of poor starting values or of errors in the model or
+the data, so these should be checked before using log mode. For guidance on when to use log mode,
+and a worked example, see the sections "Panel data" and "Very small likelihoods and log mode" in
+the package vignette: \code{vignette("bgw-vignette", package = "bgw")}.
+}
+
 \subsection{Forms of the Jacobian (calcJ)}{
 calcJ must return a matrix (not a vector), in one of the following forms.
 
 \strong{Derivatives of probabilities.} Formally, the Jacobian (J) is an n x p matrix whose [i,k]
 element is dR_i/dbeta_k. The equivalent information can be provided as a p x n matrix (J
 transpose). Because these are derivatives of probabilities, if J is provided in either form, the
-user should also set \code{calcJ_type = "probability"}.
+user should also set \code{calcJ_type = "probability"}. (This form cannot be used in log mode.)
 
 \strong{Derivatives of log-probabilities.} Alternatively, J can be provided as an n x p matrix
 whose [i,k] element is d[log(R_i)]/dbeta_k, or, equivalently, the p x n matrix that is its
@@ -217,4 +269,29 @@ calcJ_type is missing, bgw assumes that J contains derivatives of log(R_i). Beca
 be verified from the matrix itself, a calcJ that returns derivatives of probabilities must be
 accompanied by \code{calcJ_type = "probability"}; otherwise the results will be wrong.
 }
+}
+\examples{
+# A logit model with three alternatives, 50 individuals and 10 choices per individual.
+set.seed(1)
+N <- 50; nT <- 10; J <- 3
+id <- rep(1:N, each = nT)
+X <- lapply(1:J, function(j) matrix(rnorm(2*N*nT), ncol = 2))
+U <- sapply(X, function(x) x \%*\% c(0.5, -0.5)) - log(-log(matrix(runif(N*nT*J), ncol = J)))
+Y <- U == apply(U, 1, max)
+
+# Log-likelihood of each individual: the sum, over the individual's choices, of the logs of the
+# choice probabilities.
+logL <- function(b) {
+  V <- sapply(X, function(x) x \%*\% b)
+  as.numeric(rowsum(rowSums(Y*V) - log(rowSums(exp(V))), id))
+}
+b0 <- c(b1 = 0, b2 = 0)
+
+# Probability mode (the default): calcR returns the likelihoods.
+m1 <- bgw_mle(calcR = function(b) exp(logL(b)), betaStart = b0)
+
+# Log mode: calcR returns the log-likelihoods.
+m2 <- bgw_mle(calcR = logL, betaStart = b0, calcR_type = "log_probability",
+              bgw_settings = list(mle_rho_type = "rho_logProb_mode", printLevel = 1L))
+cbind(m1$estimate, m2$estimate)
 }

@@ -1,7 +1,7 @@
 #' @title bgw_mle
 #'
 #' @description Performs maximum likelihood estimation (MLE) for the user-provided model
-#' defined in \code{calcR}. Version 0.1.5.
+#' defined in \code{calcR}. Version 0.1.6.
 #'
 #' @details This function has been written to provide an R-based interface to Fortran estimation
 #' software published in Bunch, Gay and Welsch (1993), "Algorithm 717-Subroutines for Maximum
@@ -21,13 +21,41 @@
 #' Remark: Following the convention in the numerical optimization literature, BGW minimizes the
 #' objective function. That is, bgw_mle minimizes the negative-log-likelihood for the model calcR.
 #'
+#' \subsection{Probability mode and log mode}{
+#' Starting with version 0.1.6, bgw has two operating modes. In probability mode (the default) it
+#' works with the likelihoods R_i, as in earlier versions. In log mode it works with their
+#' logarithms, log(R_i). Log mode is intended for models in which the likelihoods are too small (or
+#' too large) for accurate computation, as can happen when each R_i is a product of many
+#' probabilities. Both modes maximize the same log-likelihood.
+#'
+#' The setting \code{mle_rho_type} in bgw_settings selects the mode, and the functions supplied by
+#' the caller must match it:
+#' \tabular{lll}{
+#'    \tab \strong{Probability mode} \tab \strong{Log mode} \cr
+#'   mle_rho_type \tab "rho_prob_mode" (the default) \tab "rho_logProb_mode" \cr
+#'   calcR returns \tab R_i \tab log(R_i) \cr
+#'   calcR_type \tab "probability", or omitted \tab "log_probability" (required) \cr
+#'   calcJ returns, if calcJ_type = "probability" \tab derivatives of R_i \tab not allowed \cr
+#'   calcJ returns, if calcJ_type = "log_probability" \tab derivatives of log(R_i) \tab derivatives of log(R_i) \cr
+#' }
+#' The last two rows apply only if calcJ, which is optional, is supplied. If calcJ_type is then
+#' omitted, "log_probability" is assumed in both modes. Values of mle_rho_type, calcR_type and
+#' calcJ_type that do not match the table are errors. Calls written for earlier versions use probability mode and give the same results as
+#' before.
+#'
+#' Very small likelihoods can also be a sign of poor starting values or of errors in the model or
+#' the data, so these should be checked before using log mode. For guidance on when to use log mode,
+#' and a worked example, see the sections "Panel data" and "Very small likelihoods and log mode" in
+#' the package vignette: \code{vignette("bgw-vignette", package = "bgw")}.
+#' }
+#'
 #' \subsection{Forms of the Jacobian (calcJ)}{
 #' calcJ must return a matrix (not a vector), in one of the following forms.
 #'
 #' \strong{Derivatives of probabilities.} Formally, the Jacobian (J) is an n x p matrix whose [i,k]
 #' element is dR_i/dbeta_k. The equivalent information can be provided as a p x n matrix (J
 #' transpose). Because these are derivatives of probabilities, if J is provided in either form, the
-#' user should also set \code{calcJ_type = "probability"}.
+#' user should also set \code{calcJ_type = "probability"}. (This form cannot be used in log mode.)
 #'
 #' \strong{Derivatives of log-probabilities.} Alternatively, J can be provided as an n x p matrix
 #' whose [i,k] element is d[log(R_i)]/dbeta_k, or, equivalently, the p x n matrix that is its
@@ -62,9 +90,15 @@
 #'
 #' @param calcR Function that computes an n-vector (R) of model residuals for a p-vector of
 #'   (numeric) parameters beta (the first argument). (The beta vector can be named or unnamed.)
-#'   Because bgw_mle performs maximum likelihood estimation (MLE), R_i is the likelihood
-#'   (probability) of the ith observation, and the estimate is the value of beta that minimizes the
+#'   In the general BGW framework R_i is a generalized residual for the ith observation. Because
+#'   bgw_mle performs maximum likelihood estimation (MLE), R_i is the likelihood (probability) of
+#'   the ith observation, and the estimate is the value of beta that minimizes the
 #'   negative log-likelihood NLL = -Sum_i [log(R_i)].
+#'   By default (probability mode), calcR returns the likelihoods R_i. In log mode, calcR must
+#'   return log(R_i) instead. Log mode requires two further inputs: the setting
+#'   \code{mle_rho_type = "rho_logProb_mode"} in bgw_settings, and the argument
+#'   \code{calcR_type = "log_probability"}. If calcJ is supplied, it must return derivatives of
+#'   log(R_i) (see calcJ_type). See "Probability mode and log mode" under Details.
 #' @param betaStart Vector of initial starting values for beta. Can be either a named or unnamed
 #'   vector.
 #' @param calcJ Optional function that computes analytic derivative (Jacobian) information for the
@@ -76,6 +110,10 @@
 #'   if calcJ returns derivatives of R_i, or \code{"log_probability"} if it returns derivatives of
 #'   log(R_i). See Details. If omitted, \code{"log_probability"} is assumed (see "Version 0.1.4 and
 #'   earlier" under Details). Ignored if calcJ is NULL.
+#' @param calcR_type Character. What calcR returns: \code{"probability"} for the likelihoods R_i, or
+#'   \code{"log_probability"} for log(R_i). It must agree with the setting mle_rho_type (see
+#'   bgw_settings): \code{"log_probability"} is required with "rho_logProb_mode", and is an error
+#'   otherwise. In the default mode it can be omitted. Added in version 0.1.6.
 #' @param bgw_settings List. Contains control parameters for BGW estimation code. All parameters
 #'   have default values, so user input is entirely optional.
 #'                \itemize{
@@ -159,6 +197,12 @@
 #'                    iterations equal to 0, and a variance-covariance matrix based on the BHHH
 #'                    matrix (NULL if that matrix is singular). Requires vcHessianMethod = "bhhh"
 #'                    or "none". Default is FALSE.
+#'                  \item\strong{\code{mle_rho_type}}: Character. Selects the operating
+#'                    mode: "rho_prob_mode" (the default) if BGW is to work with R_i, or
+#'                    "rho_logProb_mode" if it is to work with log(R_i). With "rho_logProb_mode",
+#'                    calcR must return log(R_i), and calcR_type = "log_probability" is required. See
+#'                    "Probability mode and log mode" under Details. Any other value is an error.
+#'                    Added in version 0.1.6.
 #'                }
 #' @return model object of class 'bgw_mle'. Output of a bgw maximum likelihood estimation procedure.
 #'   A list with the following attributes:
@@ -218,9 +262,34 @@
 #' \item\strong{\code{indLevelGradients}}: Matrix. n-by-p matrix whose row i is d log(R_i)/d beta,
 #'   computed at the final value of beta (if requested via userRequestIndLevelGradients).
 #' }
+#' @examples
+#' # A logit model with three alternatives, 50 individuals and 10 choices per individual.
+#' set.seed(1)
+#' N <- 50; nT <- 10; J <- 3
+#' id <- rep(1:N, each = nT)
+#' X <- lapply(1:J, function(j) matrix(rnorm(2*N*nT), ncol = 2))
+#' U <- sapply(X, function(x) x %*% c(0.5, -0.5)) - log(-log(matrix(runif(N*nT*J), ncol = J)))
+#' Y <- U == apply(U, 1, max)
+#'
+#' # Log-likelihood of each individual: the sum, over the individual's choices, of the logs of the
+#' # choice probabilities.
+#' logL <- function(b) {
+#'   V <- sapply(X, function(x) x %*% b)
+#'   as.numeric(rowsum(rowSums(Y*V) - log(rowSums(exp(V))), id))
+#' }
+#' b0 <- c(b1 = 0, b2 = 0)
+#'
+#' # Probability mode (the default): calcR returns the likelihoods.
+#' m1 <- bgw_mle(calcR = function(b) exp(logL(b)), betaStart = b0)
+#'
+#' # Log mode: calcR returns the log-likelihoods.
+#' m2 <- bgw_mle(calcR = logL, betaStart = b0, calcR_type = "log_probability",
+#'               bgw_settings = list(mle_rho_type = "rho_logProb_mode", printLevel = 1L))
+#' cbind(m1$estimate, m2$estimate)
 #' @export
 
-bgw_mle <- function(calcR, betaStart, calcJ = NULL, bgw_settings = NULL, calcJ_type = NULL) {
+bgw_mle <- function(calcR, betaStart, calcJ = NULL, bgw_settings = NULL, calcJ_type = NULL,
+                    calcR_type = NULL) {
   ### Parameters:
   ## calcR       function that computes an n-vector of model residuals for a p-vector of parameters
   ##             x.
@@ -231,6 +300,8 @@ bgw_mle <- function(calcR, betaStart, calcJ = NULL, bgw_settings = NULL, calcJ_t
   ## calcJ_type "probability" (calcJ returns derivatives of R) or "log_probability"
   ##                (derivatives of log(R)). Added as the LAST argument so that existing
   ##                calls that pass arguments by position are unaffected.
+  ## calcR_type "probability" (calcR returns R) or "log_probability" (log(R)). Added in 0.1.6,
+  ##                again as the last argument.
   ## start      initial vector of starting values for parameters
   ##
   ## bgw_settings control parameters for BGW algorithm.
@@ -288,6 +359,9 @@ bgw_mle <- function(calcR, betaStart, calcJ = NULL, bgw_settings = NULL, calcJ_t
   # Nuisance parameters are not implemented here,
   # so p = ps.
 
+  # Log mode: calcR returns log(R_i), and the Fortran uses mle_rho_logProb_mode.
+  logMode <- bgw_checkRhoType(bgw_settings, calcR_type)
+
   p <- length(betaStart)
   ps <- p
 
@@ -311,7 +385,11 @@ bgw_mle <- function(calcR, betaStart, calcJ = NULL, bgw_settings = NULL, calcJ_t
   # MLE ONLY: R_i <= 0 is rejected here because log(R_i) is undefined. In the general BGW framework
   # R_i is a generalized residual, and zero is a valid value (for example in nonlinear least
   # squares). If bgw is extended to other estimators, this test must be changed.
-  if (any(!is.finite(Prob) | Prob <= 0)) {
+  if (logMode) {
+    if (any(!is.finite(Prob))) {
+      stop(" Initial call to calcR failed: it returned NA, NaN, Inf or -Inf.")
+    }
+  } else if (any(!is.finite(Prob) | Prob <= 0)) {
     stop(" Initial call to calcR failed: it returned NA, NaN, Inf, or a value <= 0.")
   }
   if (!is.vector(Prob))  stop(" Initial call to calcR returned non-vector result.")
@@ -349,6 +427,14 @@ bgw_mle <- function(calcR, betaStart, calcJ = NULL, bgw_settings = NULL, calcJ_t
   evalCalcR <- function(xx) {
     if (betaIsNamed) calcR(copy_XToBeta(xx, betaStart, p)) else calcR(xx)
   }
+  # Values that cannot be used. A likelihood of zero is allowed at a trial step: the objective is
+  # then +Inf, and the Fortran rejects the step.
+  # Probability mode: Inf and negative values are failures too: the Fortran forms -log(R_i), and
+  # would otherwise take -Inf as a huge improvement. Log mode: the same for log(R_i) = +Inf.
+  badR <- function(P) if (logMode) any(is.na(P) | P == Inf) else any(!is.finite(P) | P < 0)
+  # The same at a finite-difference perturbation, where log(R_i) = -Inf cannot be used either.
+  badFD <- function(P) if (logMode) any(!is.finite(P)) else badR(P)
+
   evalCalcJ <- function(xx) {
     if (betaIsNamed) calcJ(copy_XToBeta(xx, betaStart, p)) else calcJ(xx)
   }
@@ -388,6 +474,10 @@ bgw_mle <- function(calcR, betaStart, calcJ = NULL, bgw_settings = NULL, calcJ_t
                  calcJ_type %in% c("probability", "log_probability"))) {
                    stop('\nArgument calcJ_type must be "probability" or "log_probability".\n')
                  }
+    if (logMode && calcJ_type == "probability") {
+      stop('\nWith bgw_settings[["mle_rho_type"]] = "rho_logProb_mode", calcJ must return ',
+           'derivatives of log(R_i) (calcJ_type = "log_probability").\n')
+    }
   }
 
   # Settings: what can be set, what the caller asked for, and the resulting values of iv and v.
@@ -443,9 +533,19 @@ bgw_mle <- function(calcR, betaStart, calcJ = NULL, bgw_settings = NULL, calcJ_t
   # A model object at betaStart, without estimation. The Fortran is not called on this path.
   if (bgw_settings$userRequestModelObject) {
     model <- bgw_startModel(x, beta, betaStart, Prob, iv, v, n, p, bgw_settings, hasAnalyticGrad,
-                            calcJ_type, evalCalcR, evalCalcJ, orient_calcJ, silent)
+                            calcJ_type, evalCalcR, evalCalcJ, orient_calcJ, silent, logMode)
     class(model) <- "bgw_mle"
     return(model)
+  }
+
+  # Printed only at the most verbose level, like the messages about failed calls to calcR below.
+  # (printLevel is 0 if silent is TRUE.)
+  if (!logMode && bgw_settings$printLevel == 3L) bgw_noteSmallR(as.numeric(Prob))
+  # Log-likelihoods can all be positive if the likelihoods are densities, so this is only a note.
+  if (logMode && bgw_settings$printLevel == 3L && all(Prob > 0)) {
+    cat('\nNote: all values returned by calcR at the starting values are positive, but calcR_type is\n',
+        '"log_probability". This can be correct if the likelihoods are densities; otherwise,\n',
+        'check that calcR returns log(R_i) and not R_i.\n', sep = "")
   }
 
   if (writeIter) {
@@ -606,6 +706,9 @@ bgw_mle <- function(calcR, betaStart, calcJ = NULL, bgw_settings = NULL, calcJ_t
   # storage.  FIX ME?
   rhoi <- rep(0, 2)
   rhor <- rep(1, n)
+  # rhoi[2] selects the version of mle_rho: 0 = mle_rho_prob_mode, 1 = mle_rho_logProb_mode
+  # (drglg_c_entry.f90).
+  if (logMode) rhoi[2] <- 1
 
   # Pointers/indexes for v
   d1_v        <- iv[bgw_iv_index$d]
@@ -771,11 +874,14 @@ bgw_mle <- function(calcR, betaStart, calcJ = NULL, bgw_settings = NULL, calcJ_t
       # In Apollo calcR does not return any such error codes, so
       # R values (probabilities) must be checked here.
 
-      # Inf and negative values are failures too: the Fortran forms -log(R_i), and would otherwise
-      # take -Inf as a huge improvement. (A zero gives +Inf, and the Fortran rejects that step.)
-      if (any(!is.finite(P) | P < 0)) {
-        if (bgw_settings$printLevel == 3L)
-          cat("             Call to calcR failed (producing NA, NaN, Inf or negative probs)\n")
+      if (badR(P)) {
+        if (bgw_settings$printLevel == 3L) {
+          if (logMode) {
+            cat("             Call to calcR failed (producing NA, NaN or Inf)\n")
+          } else {
+            cat("             Call to calcR failed (producing NA, NaN, Inf or negative probs)\n")
+          }
+        }
         nf <- 0
       }
 
@@ -810,11 +916,12 @@ bgw_mle <- function(calcR, betaStart, calcJ = NULL, bgw_settings = NULL, calcJ_t
       if (hasAnalyticGrad) {
         # 7 November 2026: calcJ may return n x p or p x n, and the derivatives of
         # log(R) (calcJ_type = "log_probability") or of R ("probability").
-        # The Fortran needs the derivatives of R, p x n. calcR is evaluated only when
-        # the derivatives of log(R) have to be multiplied by R.
+        # The Fortran needs the derivatives of what rho works with, p x n: R in probability
+        # mode, log(R) in log mode. calcR is evaluated only when the derivatives of log(R) have
+        # to be multiplied by R.
         dr_vec <- evalCalcJ(x)
         dr_vec <- orient_calcJ(dr_vec)   # now p x n
-        if (calcJ_type == "log_probability") {
+        if (!logMode && calcJ_type == "log_probability") {
           P <- evalCalcR(x)
           # column i of the p x n matrix (observation i) times R_i
           dr_vec <- dr_vec * rep(as.numeric(P), each = p)
@@ -872,7 +979,7 @@ bgw_mle <- function(calcR, betaStart, calcJ = NULL, bgw_settings = NULL, calcJ_t
           r_all_vec[rs1_index] <- as.numeric(P)
           v[rs1_index_v] <- r_all_vec[rs1_index]
           # Remark: nf is set to zero if probabilities cannot be computed.
-          if (any(!is.finite(P) | P < 0)) { nf <- 0}
+          if (badFD(P)) { nf <- 0}
           if (nf == 0) {
             iv[bgw_iv_index$toobig] <- 1
             iv[bgw_iv_index$ngcall] <- ng
@@ -911,7 +1018,7 @@ bgw_mle <- function(calcR, betaStart, calcJ = NULL, bgw_settings = NULL, calcJ_t
             # DSB FIX ME!  As elsewhere, need to set nf = 0 if there is a problem.
             # beta = copy_XToBeta(x,beta,p)
             P <- evalCalcR(x)
-            if (any(!is.finite(P) | P < 0)) { nf <- 0}
+            if (badFD(P)) { nf <- 0}
             r_all_vec[r21_index] <- as.numeric(P)
             v[r21_index_v] <- r_all_vec[r21_index]
             # DSB FIXME
@@ -977,14 +1084,14 @@ bgw_mle <- function(calcR, betaStart, calcJ = NULL, bgw_settings = NULL, calcJ_t
   # If the estimation fails at the start, the Fortran restores v(f) from v(f0), which has not been
   # set yet, so the objective it reports is zero. The log-likelihood at betaStart is known here.
   if ((iv[1] > 62) && is.null(lastGood)) {
-    model$finalLL <- sum(log(as.numeric(Prob)))
+    model$finalLL <- if (logMode) sum(as.numeric(Prob)) else sum(log(as.numeric(Prob)))
     model$maximum <- model$finalLL
   }
 
   if (returnIndLevelGradients) {
     model$indLevelGradients <- bgw_indLevelGradients(x, beta, v, d_index_v, n, p, hasAnalyticGrad,
                                                      calcJ_type, evalCalcR, evalCalcJ,
-                                                     orient_calcJ, silent)
+                                                     orient_calcJ, silent, logMode)
   }
 
   # model$bgw_iv <- iv

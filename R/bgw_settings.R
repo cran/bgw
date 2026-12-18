@@ -1,8 +1,73 @@
 # Internal functions that handle bgw_settings, in the order bgw_mle calls them:
+#   bgw_checkRhoType     mle_rho_type and the argument calcR_type (before calcR is first called)
 #   bgw_defineSettings   what can be set: defaults, types, valid values and bounds
 #   bgw_resolveSettings  combines those with what the caller supplied, and checks the result
 #   bgw_applySettings    writes the final settings into the BGW work vectors iv and v
 # None of these is exported, and no help page is generated.
+
+#' @title bgw_checkRhoType
+#'
+#' @description Checks the setting mle_rho_type and the argument calcR_type of bgw_mle, separately
+#'   and together. Unlike other settings, an invalid mle_rho_type is never replaced by the default: the
+#'   wrong mode would use calcR wrongly.
+#'
+#' @param bgw_settings List of settings passed to bgw_mle (may be NULL).
+#' @param calcR_type Argument of bgw_mle (may be NULL).
+#'
+#' @return Logical. TRUE for log mode (mle_rho_type = "rho_logProb_mode"), in which calcR returns
+#'   log(R_i).
+#' @noRd
+bgw_checkRhoType <- function(bgw_settings, calcR_type) {
+  isOneOf <- function(value, valid) {
+    is.character(value) && length(value) == 1 && value %in% valid
+  }
+  rhoType <- "rho_prob_mode"
+  if ("mle_rho_type" %in% names(bgw_settings)) rhoType <- bgw_settings[["mle_rho_type"]]
+  if (!isOneOf(rhoType, c("rho_prob_mode", "rho_logProb_mode"))) {
+    stop('\nbgw_settings[["mle_rho_type"]] must be "rho_prob_mode" or "rho_logProb_mode".\n',
+         call. = FALSE)
+  }
+  logMode <- rhoType == "rho_logProb_mode"
+  if (!is.null(calcR_type) && !isOneOf(calcR_type, c("probability", "log_probability"))) {
+    stop('\nArgument calcR_type must be "probability" or "log_probability".\n', call. = FALSE)
+  }
+  if (logMode && !identical(as.vector(calcR_type), "log_probability")) {
+    stop('\nWith bgw_settings[["mle_rho_type"]] = "rho_logProb_mode", calcR must return ',
+         'log(R_i), not R_i.\nConfirm this with the argument calcR_type = "log_probability".\n', call. = FALSE)
+  }
+  if (!logMode && identical(as.vector(calcR_type), "log_probability")) {
+    stop('\ncalcR_type = "log_probability" requires ',
+         'bgw_settings[["mle_rho_type"]] = "rho_logProb_mode".\n', call. = FALSE)
+  }
+  return(logMode)
+}
+
+#' @title bgw_noteSmallR
+#'
+#' @description Probability mode: prints a note if any R_i at betaStart is so small that the 1/R_i^2
+#'   formed by the Fortran (mle_rho_prob_mode) overflows. Poor starting values are the first thing to
+#'   check, so the note says that before mentioning log mode.
+#'
+#' @param R Numeric vector returned by calcR at betaStart (all positive and finite).
+#'
+#' @return NULL, invisibly.
+#' @noRd
+bgw_noteSmallR <- function(R) {
+  tooSmall <- !is.finite((1/R)^2)
+  if (any(tooSmall)) {
+    cat("\nNote: at the starting values, ", sum(tooSmall), " of the ", length(R),
+        " likelihoods returned by calcR ", if (sum(tooSmall) == 1) "is" else "are",
+        " extremely small\n",
+        "(smallest log-likelihood: ", formatC(min(log(R)), format = "f", digits = 1),
+        "). bgw is likely to stop without improving on the starting values.\n",
+        "  - First check the starting values. Poor starting values are a common cause.\n",
+        "  - Also check the model and the data for errors.\n",
+        "  - If these are correct, values this small can be normal when each likelihood is a\n",
+        "    product of many probabilities (for example, many choices by one person). In that\n",
+        "    case, see \"log mode\" in the Details section of ?bgw::bgw_mle\n", sep = "")
+  }
+  return(invisible(NULL))
+}
 
 #' @title bgw_defineSettings
 #'
@@ -214,6 +279,13 @@ bgw_defineSettings <- function() {
   bgw_settings_validDiscrete[["userRequestModelObject"]]  <- c(FALSE, TRUE)
   bgw_settings_continuousLB[["userRequestModelObject"]]   <- 0
   bgw_settings_continuousUB[["userRequestModelObject"]]   <- 0
+  #
+  # Which version of mle_rho the Fortran uses (version 0.1.6). Checked by bgw_checkRhoType.
+  bgw_settings_default[["mle_rho_type"]]        <- "rho_prob_mode"
+  bgw_settings_type[["mle_rho_type"]]           <- "discrete"
+  bgw_settings_validDiscrete[["mle_rho_type"]]  <- c("rho_prob_mode", "rho_logProb_mode")
+  bgw_settings_continuousLB[["mle_rho_type"]]   <- 0
+  bgw_settings_continuousUB[["mle_rho_type"]]   <- 0
   #
   # Stopping tolerances.
   # The next parameters involve stopping tolerances for convergence criteria.

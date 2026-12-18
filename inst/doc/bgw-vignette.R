@@ -49,3 +49,31 @@ library(bgw)
   mnl2 <- function(b) mnl(b, Y, X) # necessary so Y and X do not need to be given
   model <- bgw_mle(calcR=mnl2, betaStart=b0)
 
+## -----------------------------------------------------------------------------
+  ### Generate synthetic panel data
+  set.seed(5)
+  N  <- 20
+  nT <- 400
+  J  <- 3
+  id <- rep(1:N, each=nT)
+  X  <- lapply(1:J, function(j) matrix(rnorm(2*N*nT), ncol=2))
+  U  <- sapply(X, function(x) x%*%c(0.5, -0.5)) - log(-log(matrix(runif(N*nT*J), ncol=J)))
+  Y  <- U==apply(U, MARGIN=1, FUN=max)
+
+  ### Log-likelihood of each individual: a sum over the individual's choices
+  logL <- function(b){
+    V <- sapply(X, function(x) x%*%b)
+    as.numeric(rowsum(rowSums(Y*V) - log(rowSums(exp(V))), id))
+  }
+  b0 <- c(b1=0, b2=0)
+  range(logL(b0)) # all equal to -400*log(3)
+
+## -----------------------------------------------------------------------------
+  m1 <- bgw_mle(calcR=function(b) exp(logL(b)), betaStart=b0,
+                bgw_settings=list(printLevel=1L, printFinalResults=FALSE))
+  m1$message
+
+## -----------------------------------------------------------------------------
+  m2 <- bgw_mle(calcR=logL, betaStart=b0, calcR_type="log_probability",
+                bgw_settings=list(mle_rho_type="rho_logProb_mode", printLevel=2L))
+

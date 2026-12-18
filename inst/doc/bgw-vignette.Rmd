@@ -20,28 +20,41 @@ library(bgw)
 
 ## Package introduction
 
-The primary motivation for developing the *bgw* package is to provide fast, efficient, and reliable maximum likelihood estimation (MLE) of choice models (Train, 2009) on the R platform. (It can also be used for MLE of any model expressed in the form of a user-provided vector of likelihoods.)  
-We begin with this very brief introduction (for reasons described below). Formally, the package solves an unconstrained nonlinear optimization problem (minimizing the negative log-likelihood function) for a data set of $N$ independent observations (indexed by $n$). In the prototypical data generation process, an individual ($n$) is sampled at random from a population, and one or more discrete choices are observed (as well as explanatory data). The goal is to estimate a parameter vector ($\beta$) for a choice model $P(y^c|z,\beta)$ where $y^c$ is an index denoting which discrete alternative has been chosen (e.g., from a choice set of size $J$) and $z$ is a collection of observed explanatory variables. For the case where choices from the same individual ($n$) are observed for $T$ choice scenarios (indexed by $t$) choice probability for alternative $i$ given by the multinomial logit (MNL) model is
-$$P(i|z_{nt},\beta)=P_{nti}(\beta|z_{nt})=\frac{e^{V_{nti}}}{\sum_{j}e^{V_{ntj}}}$$
-where $V_{ntj}=\beta'z_{ntj}$ is a linear-in-parameters function representing the deterministic part of individual $n$'s 'utility' for alternative $j$ in choice scenario $t$.  
+The primary motivation for developing the *bgw* package is to provide fast, efficient, and reliable maximum likelihood estimation (MLE) of choice models (Train, 2009) on the R platform. (It can also be used for MLE of any model expressed in the form of a user-provided vector of likelihoods.)
 
-When $T=1$ (one observed choice per individual) the likelihood for individual $n$ is just the choice probability given by the model. When $T > 1$ the likelihood is the joint probability of observing the $T$ choices, given by 
-$$L_{n}=\prod_{t}P_{nti}$$
-The negative log-likelihood being minimized is given by
+We begin with this very brief introduction (for reasons described below). Formally, the package solves an unconstrained nonlinear optimization problem (minimizing the negative log-likelihood function) for a data set of $N$ independent observations (indexed by $n$). In the prototypical data generation process, an individual ($n$) is sampled at random from a population, and one or more discrete choices are observed (as well as explanatory data). The goal is to estimate a parameter vector ($\beta$) for a choice model $P(y^c|z,\beta)$ where $y^c$ is an index denoting which discrete alternative has been chosen (e.g., from a choice set of size $J$) and $z$ is a collection of observed explanatory variables. 
+
+Suppose individual $n$ ($n=1,\dots,N$) is observed in $T_n$ choice situations, indexed by $t$. (With $T_n=1$ for everyone the data are *cross-sectional*; with $T_n>1$ they are *panel data*.) For the multinomial logit (MNL) model, the probability that individual $n$ chooses alternative $i$ in choice situation $t$ is
+
+$$P_{i,n,t}(\beta)=\frac{e^{V_{i,n,t}}}{\sum_{j=1}^{J}e^{V_{j,n,t}}}$$
+
+where $V_{i,n,t}=\beta'z_{i,n,t}$ is the deterministic part of the 'utility' of alternative $i$. Let $y_{n,t}$ be the alternative that individual $n$ chose in choice situation $t$. The probability of that choice is $P_{i,n,t}(\beta)$ with $i=y_{n,t}$, that is, $P_{y_{n,t},n,t}(\beta)$. We shorten this to $P_{y_{n,t}}(\beta)$. The likelihood for individual $n$ is the joint probability of the choices that individual made. For the MNL model this is
+
+$$L_{n}(\beta)=\prod_{t=1}^{T_n}P_{y_{n,t}}(\beta)$$
+
+and the negative log-likelihood being minimized is
+
 $$NLL(\beta)=-\sum_{n}log[L_{n}(\beta)]$$
-The function call solving this problem is:  bgw_mle <- function(calcR, betaStart, calcJ=NULL, bgw_settings=NULL, calcJ_type=NULL), which is fully documented. The required argument calcR is a user-provided function that computes the $N$-vector of likelihoods for a given value of $\beta$. The required vector betaStart is a starting value for the iterative search. The user-provided (optional) function calcJ computes the Jacobian matrix of derivatives of the likelihoods or their logarithms, as indicated by calcJ_type (see the help for bgw_mle). In the absence of calcJ, the Jacobian is computed by finite differences. The list bgw_settings is optional, and allows the user to change default settings to other values. 
 
-A test example using the MNL model with randomly generated data is discussed below. However, proceeding we review important additional background as well as technical references. 
+In general, bgw_mle works with a vector of likelihoods, one for each independent observation. In the help for bgw_mle these are called $R_i$, a more general notation that is explained under "Technical references" below. In the simplest case $R_i$ is the probability of a single choice, as in the MNL example below. With panel data $R_i$ is usually the joint likelihood of multiple choices made by an individual, $L_n$. This is discussed in "Panel data" below.
+
+The function call solving this problem is:  bgw_mle <- function(calcR, betaStart, calcJ=NULL, bgw_settings=NULL, calcJ_type=NULL, calcR_type=NULL), which is fully documented. The required argument calcR is a user-provided function that computes the $N$-vector of likelihoods for a given value of $\beta$. The required vector betaStart is a starting value for the iterative search. The user-provided (optional) function calcJ computes the Jacobian matrix of derivatives of the likelihoods or their logarithms, as indicated by calcJ_type (see the help for bgw_mle). In the absence of calcJ, the Jacobian is computed by finite differences. The list bgw_settings is optional, and allows the user to change default settings to other values. The optional argument calcR_type is used when calcR returns the logarithms of the likelihoods rather than the likelihoods; see "Very small likelihoods and log mode" below. 
+
+A test example using the MNL model with randomly generated data is discussed below. However, before proceeding we review important additional background as well as technical references. 
 
 ## BGW and Apollo
 
-A primary motivation was to develop a more efficient maximum likelihood estimation function for use in the Apollo choice modelling package: see \url{http://www.apollochoicemodelling.com/} and Hess and Palma (2019). However, we have adopted a design whereby the BGW package is wholly independent of Apollo, and can be used in a stand-alone fashion. Note also that the BGW Fortran subroutines are written to support general statistical estimation for an arbitrary objective/criterion function. So, although this version of the package is specifically written for MLE, the package may see future updates that expand the number of estimation options (for, e.g., nonlinear least squares, generalized method of moments, etc.).
+A primary motivation was to develop a more efficient maximum likelihood estimation function for use in the Apollo choice modelling package: see <https://www.apollochoicemodelling.com/> and Hess and Palma (2019). However, we have adopted a design whereby the BGW package is wholly independent of Apollo, and can be used in a stand-alone fashion. Note also that the BGW Fortran subroutines are written to support general statistical estimation for an arbitrary objective/criterion function. So, although this version of the package is specifically written for MLE, the package may see future updates that expand the number of estimation options (for, e.g., nonlinear least squares, generalized method of moments, etc.).
 
-The example provided below is for a very simple MNL model implemented in stand-alone mode. However, our expectation is that most users will want to take advantage of the wide variety of choice models already implemented and supported by Apollo, for example: MNL, Nested logit (NL), cross-nested logit (CNL), exploded logit (EL), ordered logit (OL), Integrated Choice and Latent Variable (ICLV), Multiple Discrete-Continuous Extreme Value (MDCEV), nested MDCEV (MDCNEV), and Decision Field Theory (DFT) models. We acknowledge the helpful and fruitful collaboration with the Apollo authors (Stephane Hess and David Palma). Under the circumstances, we forgo any additional details related to choice modeling per se', and refer the user to the Apollo references. Instructions on how to choose BGW as the estimation option in Apollo appears in documentation for Apollo version 0.3.0 and later. 
+The example provided below is for a very simple MNL model implemented in stand-alone mode. However, our expectation is that most users will want to take advantage of the wide variety of choice models already implemented and supported by Apollo, for example: MNL, Nested logit (NL), cross-nested logit (CNL), exploded logit (EL), ordered logit (OL), Integrated Choice and Latent Variable (ICLV), Multiple Discrete-Continuous Extreme Value (MDCEV), nested MDCEV (MDCNEV), and Decision Field Theory (DFT) models. We acknowledge the helpful and fruitful collaboration with the Apollo authors (Stephane Hess and David Palma). Under the circumstances, we forgo any additional details related to choice modeling per se', and refer the user to the Apollo references. BGW has been the default estimation routine in Apollo since version 0.3.0 (August 2023).
 
 ## Technical references
 
-This package implements an easy-to-use interface from R to the Fortran estimation software published in Bunch, Gay and Welsch (1993) for the purpose of performing maximum likelihood estimation as described above. However, the underlying code is capable of performing any type of statistical estimation defined by minimization of a specified objective function (sometimes called "M-estimation"), and could be extended in the future to include other estimators (e.g., nonlinear least squares). In fact, the BGW Fortran code is an extension and generalization of earlier code developed for the nonlinear least-squares problem--see Dennis, Gay, and Welsch. Another reference that discusses the more general estimation framework implemented in BGW is Gay and Welsch (1988). A reference that provides an introduction to optimization-based estimation and inference for choice models, including a discussion of the general estimation framework implemented in BGW, is Bunch (2014). A journal article to provide a more targeted introduction and background on BGW and choice models is in preparation. 
+This package implements an easy-to-use interface from R to the Fortran estimation software published in Bunch, Gay and Welsch (1993) for the purpose of performing maximum likelihood estimation as described above. However, the underlying code is capable of performing any type of statistical estimation defined by minimization of a specified objective function (sometimes called "M-estimation"), and could be extended in the future to include other estimators (e.g., nonlinear least squares). In fact, the BGW Fortran code is an extension and generalization of earlier code developed for the nonlinear least-squares problem--see Dennis, Gay, and Welsch. Another reference that discusses the more general estimation framework implemented in BGW is Gay and Welsch (1988). A reference that provides an introduction to optimization-based estimation and inference for choice models, including a discussion of the general estimation framework implemented in BGW, is Bunch (2024).
+
+This more general framework explains the notation in the help for bgw_mle. The BGW software minimizes an objective function of the form
+$$\sum_i \rho\,[R_i(\beta)]$$
+where $R_i$ is a *generalized residual* for observation $i$, and $\rho$ is a criterion function that determines the type of estimation. For example, in nonlinear least squares $R_i$ is an ordinary residual and $\rho(R)=R^2/2$. In maximum likelihood estimation $R_i$ is the likelihood of observation $i$ and $\rho(R)=-log(R)$, which gives the negative log-likelihood. The Jacobian is the matrix of derivatives of the generalized residuals, with one row for each observation and one column for each parameter. For maximum likelihood, calcJ can supply the derivatives of either $R_i$ or $log(R_i)$; see the help for bgw_mle.
 
 ## Simple MNL model example
 
@@ -96,14 +109,13 @@ As shown in the previous example, when called using the default values for bgw_s
 
 The iteration summary shown is the default (long summary line, produced when bgw_settings$printLevel = 3L).  The first two columns contain the iteration number and the cumulative number of objective function evaluations, respectively.  The third column (F) is the value of the objective function (the quantity being minimized) at the current iteration. The remaining columns require varying levels of technical understanding, some of which may require consulting the technical references. 
 
-RELDF = The relative function decrease achieved for this iteration (versus the previous iteration). 
-PRELDF = The value of RELDF that the algorithm predicted. 
-RELDX = The relative change made to the parameter. 
-MODEL = A letter (or letters) indicating which quadratic model(s) are being used by the trust region algorithm for this iteration. 
-STPPAR = The step-length (Levenberg-Marquardt) parameter ($\mu$) for the trust region step taken. ($\mu$) = 0 means a full quasi-Newton step. 
-($\mu$) > 0 means a damped step that lies on the boundary of the trust region (which occurs when the full quasi-Newton step lies outside the trust region). ($\mu$) can be negative, but only in special cases, such as when the Hessian has a negative eigenvalue. 
-D*Step = the Euclidean norm of the step taken. (D denotes a scaling factor.) 
-NPRELDF = The value of RELDF predicted for a full quasi-Newton step (assuming NPRELDF > 0). A full quasi-Newton step is actually taken when STPPAR = 0 (see above). If NPRELDF < 0, this means that BGW computed the quantity -NPRELDF for use in the Singular Convergence test. 
+* RELDF = The relative function decrease achieved for this iteration (versus the previous iteration).
+* PRELDF = The value of RELDF that the algorithm predicted.
+* RELDX = The relative change made to the parameter.
+* MODEL = A letter (or letters) indicating which quadratic model(s) are being used by the trust region algorithm for this iteration.
+* STPPAR = The step-length (Levenberg-Marquardt) parameter ($\mu$) for the trust region step taken. ($\mu$) = 0 means a full quasi-Newton step. ($\mu$) > 0 means a damped step that lies on the boundary of the trust region (which occurs when the full quasi-Newton step lies outside the trust region). ($\mu$) can be negative, but only in special cases, such as when the Hessian has a negative eigenvalue.
+* D*Step = the Euclidean norm of the step taken. (D denotes a scaling factor.)
+* NPRELDF = The value of RELDF predicted for a full quasi-Newton step (assuming NPRELDF > 0). A full quasi-Newton step is actually taken when STPPAR = 0 (see above). If NPRELDF < 0, this means that BGW computed the quantity -NPRELDF for use in the Singular Convergence test.
 
 At the conclusion of the search, a message characterizing the outcome is written, along with final statistics on the objective function value, RELDX, PRELDF, NPRELDF, and the total number of function and gradient evaluations used. In this example the search was successful (relative function convergence). In cases where the search stopped under a favorable convergence condition, information about the final solution is printed (see below). 
 
@@ -119,11 +131,13 @@ A third stopping condition is absolute function convergence, which only occurs i
 
 The fourth and fifth stopping conditions are "unfavorable":  singular convergence and false convergence.  Singular convergence occurs when the relative function decreases are getting small, but the iterates do not appear to be converging to a unique local minimizer.  For example, the objective function is so "flat" that there are effectively an infinite number of solutions. False convergence occurs when the step sizes are getting smaller and smaller, yet none of the other conditions are applicable. This can be an indication of numerical difficulties in evaluating the objective function or gradient values, due to noise or extreme nonlinearity.
 
-A general discussion of stopping conditions appears in Bunch (2014). An updated chapter in the second edition of the *Handbook of Choice Modelling* is in preparation, as is a journal article. 
+However, there is an important caveat: this system of stopping conditions is not foolproof. For problems with poor conditioning, it is possible for BGW to report favorable convergence at a point where the Hessian is singular. This is because the BGW algorithm never computes the full Hessian during the search, since doing so is often computationally intensive. Post-estimation analysis is therefore required, as described in the next section. BGW supports this through options that are available but are not the default (see vcHessianMethod in bgw_settings). Apollo addresses these issues directly in its post-estimation phase.
+
+A general discussion of stopping conditions appears in Bunch (2024).
 
 ## Final solution 
 
-Because MLE is a statistical estimation problem, it is desirable to obtain a variance-covariance matrix and standard errors to perform inference. When relative function convergence and/or X-convergence occurs, the default is to report the final beta, standard errors, t-ratios, and the final gradient. Moreover, the default is to use the Gauss-Newton/BHHH Hessian to compute the variance-covariance matrix and standard errors. There are options to compute a finite difference Hessian instead (using bgw_settings), or to simply not compute these.  In these cases, information about the vcHessianMethod option (see bgw_settings) and any notes relating to its computation is printed out. In most cases the vcHessian will be non-singular so that a variance-covariance matrix can be computed. However, in some cases there are problems with the vcHessian (even if a favorable convergence condition is reported). The vcHessian may be singular, or there may have been problems computing the finite-difference vcHessian (if that is what was requested). 
+Because MLE is a statistical estimation problem, it is desirable to obtain a variance-covariance matrix and standard errors to perform inference. When relative function convergence and/or X-convergence occurs, the default is to report the final beta, standard errors, t-ratios, and the final gradient. Moreover, the default is to use the Gauss-Newton/BHHH Hessian to compute the variance-covariance matrix and standard errors. There are options to compute a finite difference Hessian instead (using bgw_settings), or to simply not compute these.  In these cases, information about the vcHessianMethod option (see bgw_settings) and any notes relating to its computation is printed out. In most cases the vcHessian will be non-singular so that a variance-covariance matrix can be computed. However, in some cases there are problems with the vcHessian (even if a favorable convergence condition is reported). The vcHessian may be singular, or there may have been problems computing the finite-difference vcHessian (if that is what was requested). Because the BHHH matrix is an approximation, it can be non-singular even when the true Hessian is singular; to check the Hessian itself, use vcHessianMethod = "finiteDifferences".
 
 In cases where a variance-covariance matrix has been computed, BGW provides an estimated upper bound on the reciprocal of Euclidean condition number of the vcHessian.  Specifically, the condition number is the ratio of the largest eigenvalue to the smallest eigenvalue.  When this number is very large, then the vcHessian is ill-conditioned. (For example, if the smallest eigenvalue is zero, then the condition number is infinite, i.e., the vcHessian is singular). The reciprocal of the condition number is the ratio of the smallest eigenvalue to the largest eigenvalue, with the inverse interpretation (it is a measure of "closeness" to singularity). BGW reports an estimated upper bound on this value (i.e., a conservative estimate). If the value of this reciprocal condition number estimate is smaller than unit roundoff (also called machine epsilon, or 'machep'), BGW treats the vcHessian as numerically rank deficient and reports it 
 to be 'indefinite.' 
@@ -132,14 +146,119 @@ In cases where a variance-covariance matrix is unavailable (for whatever reason)
 
 ## BGW settings
 
-The user has the option to change bgw_settings to non-default values. The options appear in the bgw_mle.R documentation. The main options involve the level of detail sent to the console (using bgw_settings[["printLevel"]]), the method used to compute the Hessian for the variance-covariance matrix (using bgw_settings[["vcHessianMethod"]]), and whether to write the betas at each iteration to a file (writeIter). The gradient and the scaling vector at each iteration can also be written to files (writeIterGradient and writeIterScaleVec), and the option userRequestModelObject returns a model object at betaStart without performing an estimation. 
+The user has the option to change bgw_settings to non-default values. The options appear in the bgw_mle.R documentation. The main options involve the level of detail sent to the console (using bgw_settings[["printLevel"]]), the method used to compute the Hessian for the variance-covariance matrix (using bgw_settings[["vcHessianMethod"]]), and whether to write the betas at each iteration to a file (writeIter). The gradient and the scaling vector at each iteration can also be written to files (writeIterGradient and writeIterScaleVec), and the option userRequestModelObject returns a model object at betaStart without performing an estimation. The option mle_rho_type determines whether BGW works with the likelihoods ("rho_prob_mode", the default) or with their logarithms ("rho_logProb_mode"). The second choice, called log mode, also requires calcR to return log-likelihoods; see "Very small likelihoods and log mode" below.
+
+## Panel data
+
+**What is an observation?** With panel data, the choices made by the same person are generally related, but different people are independent. The natural unit of observation is therefore the individual, and calcR returns one likelihood for each individual, $L_n$.
+
+**When the choice matters.** In the MNL model above, the choices are independent given $\beta$, and the log-likelihood can be written as a sum over individuals or over choices:
+
+$$\sum_n log(L_n)=\sum_n\sum_t log(P_{y_{n,t}})$$
+
+So for this model calcR can return either the likelihoods $L_n$ or the choice probabilities $P_{y_{n,t}}$. The log-likelihood and the estimates are the same. The Gauss-Newton/BHHH matrix is not the same, because it is computed from one gradient vector per observation:
+
+$$\text{by individual: }\;\sum_n\Big(\sum_t g_{n,t}\Big)\Big(\sum_t g_{n,t}\Big)'$$
+$$\text{by choice: }\;\sum_n\sum_t g_{n,t}\,g_{n,t}'$$
+
+where $g_{n,t}=\partial\, log(P_{y_{n,t}})/\partial\beta$. The iterations and the default (BHHH) standard errors therefore differ somewhat. In a simulated example with 200 individuals and 10 choices each:
+
+| calcR returns | Number of values | Iterations | Log-likelihood | Estimates | BHHH std. errors |
+|---|---|---|---|---|---|
+| choice probabilities $P_{y_{n,t}}$ | 2000 | 6 | -1919.84 | 0.521, -0.492 | 0.0312, 0.0311 |
+| individual likelihoods $L_n$ | 200 | 8 | -1919.84 | 0.521, -0.492 | 0.0310, 0.0332 |
+
+**Models that must be estimated by individual.** In many models for panel data, something that varies over people is shared by all of one person's choices. In mixed logit this is a vector of random coefficients, and the likelihood is an average over $R$ simulation draws:
+
+$$L_n(\Omega)=\frac{1}{R}\sum_{r=1}^{R}\;\prod_{t=1}^{T_n}P_{y_{n,t}}(\beta_{r,n})$$
+
+where $\beta_{r,n}$ is draw $r$ of the coefficients for individual $n$, and $\Omega$ contains the parameters of the distribution of $\beta$, such as means and standard deviations. (It is $\Omega$ that is estimated, so $\Omega$ takes the place of $\beta$ as the parameter vector given to bgw_mle.) In a latent class model with $S$ classes, the average is over classes, weighted by the class probabilities $\pi_{n,s}$:
+
+$$L_n(\beta)=\sum_{s=1}^{S}\pi_{n,s}\;\prod_{t=1}^{T_n}P_{y_{n,t}}(\beta_s)$$
+
+where $\beta_s$ contains the coefficients of class $s$, and $\beta$ on the left stands for all of them together.
+
+Because the average is outside the product, $log(L_n)$ is not a sum of terms for the separate choices. For these models calcR must return one value per individual.
+
+**The consequence for the size of the likelihoods.** A product of many probabilities is a very small number. If all $J$ alternatives are equally likely in each of $T$ choices, then $L_n=(1/J)^T$. For $J=3$:
+
+| Choices per person, $T$ | 10 | 100 | 400 | 700 |
+|---|---|---|---|---|
+| $L_n$ | 1.7e-05 | 1.9e-48 | 1.4e-191 | too small to represent |
+| $log(L_n)=-T\,log(J)$ | -11 | -110 | -439 | -769 |
+
+The logarithms are ordinary numbers, but the likelihoods eventually become too small for the computer to use. Large choice sets have the same effect with fewer choices. This is the main reason for the option described next.
+
+## Very small likelihoods and log mode
+
+By default, calcR returns the likelihoods $L_n$, and BGW forms $1/L_n^2$ in its calculations. Numbers in a computer have a limited range, so this fails when $log(L_n)$ is below about -354, and $L_n$ itself becomes zero when $log(L_n)$ is below about -745. If this occurs at the starting values, bgw_mle stops with an error (when some $L_n$ is zero), or continues but is likely to make no progress (when $1/L_n^2$ overflows). In the second case it prints a note saying that some likelihoods are extremely small, if printLevel is 3 (the default). 
+
+**Check the starting values first.** Very small likelihoods are often a sign of poor starting values, for example parameters that are too large, so that the model gives almost zero probability to choices that were actually made. They can also be caused by errors in the model or the data. These problems should be corrected, and log mode does not correct them. 
+
+**When small likelihoods are normal.** As shown above, $L_n$ becomes very small when there are many choices per individual, even if the model and the starting values are good. To judge whether this is the explanation, compare $log(L_n)$ at the starting values with $-T_n\,log(J)$, its value when all $J$ alternatives are equally likely. If it is close to this, the number of choices is the cause. If it is far below, the starting values are giving low probabilities to the choices that were made, and they should be reconsidered.
+
+**Log mode.** For such models, version 0.1.6 introduced an option in which BGW works with $log(L_n)$ instead of $L_n$. Two things are required: 
+
+* In bgw_settings, mle_rho_type = "rho_logProb_mode". 
+* calcR must return $log(L_n)$, and this must be confirmed with the argument calcR_type = "log_probability". If calcJ is supplied, it must return derivatives of $log(L_n)$ (calcJ_type = "log_probability"). 
+
+The function calcR should compute $log(L_n)$ directly. For the MNL model, $log(L_n)=\sum_t log(P_{y_{n,t}})$. For mixed logit, first compute the log-likelihood for each draw, $B_{n,r}=\sum_t log[P_{y_{n,t}}(\beta_{r,n})]$. Then, with $m_n$ the largest of these,
+$$log(L_n)=m_n+log\Big(\frac{1}{R}\sum_r e^{B_{n,r}-m_n}\Big)$$
+so that no very small number is ever formed. In Apollo, the workInLogs option does this.
+
+Computing $L_n$ first and then taking its logarithm does not help if $L_n$ is already zero. 
+
+In the following example there are 20 individuals with 400 choices each. (An MNL model is used here to keep the example simple. As explained under "Panel data", it could also be estimated by returning the choice probabilities, and log mode would not be needed. That alternative is not available for mixed logit or latent class models.) 
+
+```{r}
+  ### Generate synthetic panel data
+  set.seed(5)
+  N  <- 20
+  nT <- 400
+  J  <- 3
+  id <- rep(1:N, each=nT)
+  X  <- lapply(1:J, function(j) matrix(rnorm(2*N*nT), ncol=2))
+  U  <- sapply(X, function(x) x%*%c(0.5, -0.5)) - log(-log(matrix(runif(N*nT*J), ncol=J)))
+  Y  <- U==apply(U, MARGIN=1, FUN=max)
+
+  ### Log-likelihood of each individual: a sum over the individual's choices
+  logL <- function(b){
+    V <- sapply(X, function(x) x%*%b)
+    as.numeric(rowsum(rowSums(Y*V) - log(rowSums(exp(V))), id))
+  }
+  b0 <- c(b1=0, b2=0)
+  range(logL(b0)) # all equal to -400*log(3)
+```
+
+In the default mode the search cannot leave the starting values (printLevel is 1 here to keep the output short, so the note is not printed): 
+
+```{r}
+  m1 <- bgw_mle(calcR=function(b) exp(logL(b)), betaStart=b0,
+                bgw_settings=list(printLevel=1L, printFinalResults=FALSE))
+  m1$message
+```
+
+In log mode the model is estimated without difficulty: 
+
+```{r}
+  m2 <- bgw_mle(calcR=logL, betaStart=b0, calcR_type="log_probability",
+                bgw_settings=list(mle_rho_type="rho_logProb_mode", printLevel=2L))
+```
+
+**Which mode to use.** The log-likelihood being maximized, its gradient, and the Gauss-Newton/BHHH matrix are the same in both modes. However, BGW also maintains an approximation to the rest of the Hessian, and this is updated differently in the two modes. The iterations can therefore differ, and in models with more than one local maximum (for example, latent class models) the two modes can stop at different ones, with neither mode being the better one in all cases. For such models it is good practice to use several sets of starting values in either mode, and to compare the final log-likelihoods. 
+
+Models with random coefficients (mixed logit, for example) need particular care when they are estimated by simulation. Standard deviations should not be started at exactly zero: the derivatives with respect to them are then close to zero, which can lead to very large first steps and false convergence. We recommend small non-zero values, such as 0.01. The sign of a standard deviation has no meaning in itself, but with a finite number of draws the two signs give slightly different log-likelihoods, and solutions with different signs can be separate local maxima. It is therefore good practice to compare the results from several sets of starting values.
+
+**Likelihoods greater than one.** For models with continuous outcomes, $L_n$ is a probability density, and it can be greater than one. Very large values of $L_n$ cause the same kind of difficulty as very small ones in the default mode (when $log(L_n)$ is above about 354), and log mode can be used in the same way. In log mode, bgw_mle gives a warning when all the values returned by calcR at the starting values are positive. This can be correct for densities, but otherwise it suggests that calcR is returning $L_n$ rather than $log(L_n)$. 
+
+**Constants.** In both modes, bgw_mle uses the values returned by calcR as they are. If calcR leaves out constant terms of the log-likelihood, the estimates and standard errors are not affected, but the reported log-likelihood also leaves them out, and it should not be compared with that of a model that includes them. 
 
 
 ## References
 
-* Bunch, D. (2014) Numerical methods for optimization-based model estimation and inference, *Handbook of Choice Modelling*, S. Hess and A. Daly, eds., Edward Elgar, Cheltenham UK, Chapter 23, 565-598.  
-* Bunch, D.; Gay, D. and Welsch, R. (1993), Algorithm 717-Subroutines for maximum likelihood and quasi-likelihood estimation of parameters in nonlinear regression models, *ACM Transactions on Mathematical Software*, **19 (1)**, 109–130, <doi.org/10.1145/151271.151279>
+* Bunch, D. (2024) Numerical methods for optimization-based model estimation and inference, *Handbook of Choice Modelling*, 2nd edition, S. Hess and A. Daly, eds., Edward Elgar, Cheltenham UK, Chapter 21, 594-629.
+* Bunch, D.; Gay, D. and Welsch, R. (1993), Algorithm 717-Subroutines for maximum likelihood and quasi-likelihood estimation of parameters in nonlinear regression models, *ACM Transactions on Mathematical Software*, **19 (1)**, 109–130, <https://doi.org/10.1145/151271.151279>
 * Dennis, J.; Gay D. and Welsch, R. (1981), An adaptive nonlinear least-squares algorithm, *ACM Transactions on Mathematical Software*, **7 (3)**, 348–68.
 * Gay, D. and Welsch, R. (1988), Maximum likelihood and quasi-likelihood for nonlinear exponential family regression models, *Journal of the American Statistical Association*, **83 (404)**, 990–98.
-* Hess, S. and Palma, D. (2019), Apollo: a flexible, powerful and customisable freeware package for choice model estimation and application, *Journal of Choice Modelling*, **32**, <doi.org/10.1016/j.jocm.2019.100170>
+* Hess, S. and Palma, D. (2019), Apollo: a flexible, powerful and customisable freeware package for choice model estimation and application, *Journal of Choice Modelling*, **32**, <https://doi.org/10.1016/j.jocm.2019.100170>
 * Train, K. (2009) *Discrete Choice Methods with Simulation*, 2nd edition. New York, New York. Cambridge University Press. ISBN 978-0-521-76655-5

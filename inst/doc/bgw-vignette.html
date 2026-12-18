@@ -348,8 +348,8 @@ code > span.er { color: #a61717; background-color: #e3d2d2; }
 provide fast, efficient, and reliable maximum likelihood estimation
 (MLE) of choice models (Train, 2009) on the R platform. (It can also be
 used for MLE of any model expressed in the form of a user-provided
-vector of likelihoods.)<br />
-We begin with this very brief introduction (for reasons described
+vector of likelihoods.)</p>
+<p>We begin with this very brief introduction (for reasons described
 below). Formally, the package solves an unconstrained nonlinear
 optimization problem (minimizing the negative log-likelihood function)
 for a data set of <span class="math inline">\(N\)</span> independent
@@ -358,46 +358,63 @@ prototypical data generation process, an individual (<span class="math inline">\
 population, and one or more discrete choices are observed (as well as
 explanatory data). The goal is to estimate a parameter vector (<span class="math inline">\(\beta\)</span>) for a choice model <span class="math inline">\(P(y^c|z,\beta)\)</span> where <span class="math inline">\(y^c\)</span> is an index denoting which discrete
 alternative has been chosen (e.g., from a choice set of size <span class="math inline">\(J\)</span>) and <span class="math inline">\(z\)</span> is a collection of observed explanatory
-variables. For the case where choices from the same individual (<span class="math inline">\(n\)</span>) are observed for <span class="math inline">\(T\)</span> choice scenarios (indexed by <span class="math inline">\(t\)</span>) choice probability for alternative
-<span class="math inline">\(i\)</span> given by the multinomial logit
-(MNL) model is <span class="math display">\[P(i|z_{nt},\beta)=P_{nti}(\beta|z_{nt})=\frac{e^{V_{nti}}}{\sum_{j}e^{V_{ntj}}}\]</span>
-where <span class="math inline">\(V_{ntj}=\beta&#39;z_{ntj}\)</span> is
-a linear-in-parameters function representing the deterministic part of
-individual <span class="math inline">\(n\)</span>’s ‘utility’ for
-alternative <span class="math inline">\(j\)</span> in choice scenario
-<span class="math inline">\(t\)</span>.</p>
-<p>When <span class="math inline">\(T=1\)</span> (one observed choice
-per individual) the likelihood for individual <span class="math inline">\(n\)</span> is just the choice probability given by
-the model. When <span class="math inline">\(T &gt; 1\)</span> the
-likelihood is the joint probability of observing the <span class="math inline">\(T\)</span> choices, given by <span class="math display">\[L_{n}=\prod_{t}P_{nti}\]</span> The negative
-log-likelihood being minimized is given by <span class="math display">\[NLL(\beta)=-\sum_{n}log[L_{n}(\beta)]\]</span>
-The function call solving this problem is: bgw_mle &lt;- function(calcR,
-betaStart, calcJ=NULL, bgw_settings=NULL, calcJ_type=NULL), which is
-fully documented. The required argument calcR is a user-provided
-function that computes the <span class="math inline">\(N\)</span>-vector
-of likelihoods for a given value of <span class="math inline">\(\beta\)</span>. The required vector betaStart is a
-starting value for the iterative search. The user-provided (optional)
-function calcJ computes the Jacobian matrix of derivatives of the
-likelihoods or their logarithms, as indicated by calcJ_type (see the
-help for bgw_mle). In the absence of calcJ, the Jacobian is computed by
-finite differences. The list bgw_settings is optional, and allows the
-user to change default settings to other values.</p>
+variables.</p>
+<p>Suppose individual <span class="math inline">\(n\)</span> (<span class="math inline">\(n=1,\dots,N\)</span>) is observed in <span class="math inline">\(T_n\)</span> choice situations, indexed by <span class="math inline">\(t\)</span>. (With <span class="math inline">\(T_n=1\)</span> for everyone the data are
+<em>cross-sectional</em>; with <span class="math inline">\(T_n&gt;1\)</span> they are <em>panel data</em>.)
+For the multinomial logit (MNL) model, the probability that individual
+<span class="math inline">\(n\)</span> chooses alternative <span class="math inline">\(i\)</span> in choice situation <span class="math inline">\(t\)</span> is</p>
+<p><span class="math display">\[P_{i,n,t}(\beta)=\frac{e^{V_{i,n,t}}}{\sum_{j=1}^{J}e^{V_{j,n,t}}}\]</span></p>
+<p>where <span class="math inline">\(V_{i,n,t}=\beta&#39;z_{i,n,t}\)</span> is the
+deterministic part of the ‘utility’ of alternative <span class="math inline">\(i\)</span>. Let <span class="math inline">\(y_{n,t}\)</span> be the alternative that
+individual <span class="math inline">\(n\)</span> chose in choice
+situation <span class="math inline">\(t\)</span>. The probability of
+that choice is <span class="math inline">\(P_{i,n,t}(\beta)\)</span>
+with <span class="math inline">\(i=y_{n,t}\)</span>, that is, <span class="math inline">\(P_{y_{n,t},n,t}(\beta)\)</span>. We shorten this
+to <span class="math inline">\(P_{y_{n,t}}(\beta)\)</span>. The
+likelihood for individual <span class="math inline">\(n\)</span> is the
+joint probability of the choices that individual made. For the MNL model
+this is</p>
+<p><span class="math display">\[L_{n}(\beta)=\prod_{t=1}^{T_n}P_{y_{n,t}}(\beta)\]</span></p>
+<p>and the negative log-likelihood being minimized is</p>
+<p><span class="math display">\[NLL(\beta)=-\sum_{n}log[L_{n}(\beta)]\]</span></p>
+<p>In general, bgw_mle works with a vector of likelihoods, one for each
+independent observation. In the help for bgw_mle these are called <span class="math inline">\(R_i\)</span>, a more general notation that is
+explained under “Technical references” below. In the simplest case <span class="math inline">\(R_i\)</span> is the probability of a single
+choice, as in the MNL example below. With panel data <span class="math inline">\(R_i\)</span> is usually the joint likelihood of
+multiple choices made by an individual, <span class="math inline">\(L_n\)</span>. This is discussed in “Panel data”
+below.</p>
+<p>The function call solving this problem is: bgw_mle &lt;-
+function(calcR, betaStart, calcJ=NULL, bgw_settings=NULL,
+calcJ_type=NULL, calcR_type=NULL), which is fully documented. The
+required argument calcR is a user-provided function that computes the
+<span class="math inline">\(N\)</span>-vector of likelihoods for a given
+value of <span class="math inline">\(\beta\)</span>. The required vector
+betaStart is a starting value for the iterative search. The
+user-provided (optional) function calcJ computes the Jacobian matrix of
+derivatives of the likelihoods or their logarithms, as indicated by
+calcJ_type (see the help for bgw_mle). In the absence of calcJ, the
+Jacobian is computed by finite differences. The list bgw_settings is
+optional, and allows the user to change default settings to other
+values. The optional argument calcR_type is used when calcR returns the
+logarithms of the likelihoods rather than the likelihoods; see “Very
+small likelihoods and log mode” below.</p>
 <p>A test example using the MNL model with randomly generated data is
-discussed below. However, proceeding we review important additional
-background as well as technical references.</p>
+discussed below. However, before proceeding we review important
+additional background as well as technical references.</p>
 </div>
 <div id="bgw-and-apollo" class="section level2">
 <h2>BGW and Apollo</h2>
 <p>A primary motivation was to develop a more efficient maximum
 likelihood estimation function for use in the Apollo choice modelling
-package: see and Hess and Palma (2019). However, we have adopted a
-design whereby the BGW package is wholly independent of Apollo, and can
-be used in a stand-alone fashion. Note also that the BGW Fortran
-subroutines are written to support general statistical estimation for an
-arbitrary objective/criterion function. So, although this version of the
-package is specifically written for MLE, the package may see future
-updates that expand the number of estimation options (for, e.g.,
-nonlinear least squares, generalized method of moments, etc.).</p>
+package: see <a href="https://www.apollochoicemodelling.com/" class="uri">https://www.apollochoicemodelling.com/</a> and Hess and
+Palma (2019). However, we have adopted a design whereby the BGW package
+is wholly independent of Apollo, and can be used in a stand-alone
+fashion. Note also that the BGW Fortran subroutines are written to
+support general statistical estimation for an arbitrary
+objective/criterion function. So, although this version of the package
+is specifically written for MLE, the package may see future updates that
+expand the number of estimation options (for, e.g., nonlinear least
+squares, generalized method of moments, etc.).</p>
 <p>The example provided below is for a very simple MNL model implemented
 in stand-alone mode. However, our expectation is that most users will
 want to take advantage of the wide variety of choice models already
@@ -409,8 +426,8 @@ Decision Field Theory (DFT) models. We acknowledge the helpful and
 fruitful collaboration with the Apollo authors (Stephane Hess and David
 Palma). Under the circumstances, we forgo any additional details related
 to choice modeling per se’, and refer the user to the Apollo references.
-Instructions on how to choose BGW as the estimation option in Apollo
-appears in documentation for Apollo version 0.3.0 and later.</p>
+BGW has been the default estimation routine in Apollo since version
+0.3.0 (August 2023).</p>
 </div>
 <div id="technical-references" class="section level2">
 <h2>Technical references</h2>
@@ -427,9 +444,23 @@ and Welsch. Another reference that discusses the more general estimation
 framework implemented in BGW is Gay and Welsch (1988). A reference that
 provides an introduction to optimization-based estimation and inference
 for choice models, including a discussion of the general estimation
-framework implemented in BGW, is Bunch (2014). A journal article to
-provide a more targeted introduction and background on BGW and choice
-models is in preparation.</p>
+framework implemented in BGW, is Bunch (2024).</p>
+<p>This more general framework explains the notation in the help for
+bgw_mle. The BGW software minimizes an objective function of the form
+<span class="math display">\[\sum_i \rho\,[R_i(\beta)]\]</span> where
+<span class="math inline">\(R_i\)</span> is a <em>generalized
+residual</em> for observation <span class="math inline">\(i\)</span>,
+and <span class="math inline">\(\rho\)</span> is a criterion function
+that determines the type of estimation. For example, in nonlinear least
+squares <span class="math inline">\(R_i\)</span> is an ordinary residual
+and <span class="math inline">\(\rho(R)=R^2/2\)</span>. In maximum
+likelihood estimation <span class="math inline">\(R_i\)</span> is the
+likelihood of observation <span class="math inline">\(i\)</span> and
+<span class="math inline">\(\rho(R)=-log(R)\)</span>, which gives the
+negative log-likelihood. The Jacobian is the matrix of derivatives of
+the generalized residuals, with one row for each observation and one
+column for each parameter. For maximum likelihood, calcJ can supply the
+derivatives of either <span class="math inline">\(R_i\)</span> or <span class="math inline">\(log(R_i)\)</span>; see the help for bgw_mle.</p>
 </div>
 <div id="simple-mnl-model-example" class="section level2">
 <h2>Simple MNL model example</h2>
@@ -532,22 +563,27 @@ the objective function (the quantity being minimized) at the current
 iteration. The remaining columns require varying levels of technical
 understanding, some of which may require consulting the technical
 references.</p>
-<p>RELDF = The relative function decrease achieved for this iteration
-(versus the previous iteration). PRELDF = The value of RELDF that the
-algorithm predicted. RELDX = The relative change made to the parameter.
-MODEL = A letter (or letters) indicating which quadratic model(s) are
-being used by the trust region algorithm for this iteration. STPPAR =
-The step-length (Levenberg-Marquardt) parameter (<span class="math inline">\(\mu\)</span>) for the trust region step taken.
+<ul>
+<li>RELDF = The relative function decrease achieved for this iteration
+(versus the previous iteration).</li>
+<li>PRELDF = The value of RELDF that the algorithm predicted.</li>
+<li>RELDX = The relative change made to the parameter.</li>
+<li>MODEL = A letter (or letters) indicating which quadratic model(s)
+are being used by the trust region algorithm for this iteration.</li>
+<li>STPPAR = The step-length (Levenberg-Marquardt) parameter (<span class="math inline">\(\mu\)</span>) for the trust region step taken.
 (<span class="math inline">\(\mu\)</span>) = 0 means a full quasi-Newton
 step. (<span class="math inline">\(\mu\)</span>) &gt; 0 means a damped
 step that lies on the boundary of the trust region (which occurs when
 the full quasi-Newton step lies outside the trust region). (<span class="math inline">\(\mu\)</span>) can be negative, but only in special
-cases, such as when the Hessian has a negative eigenvalue. D*Step = the
-Euclidean norm of the step taken. (D denotes a scaling factor.) NPRELDF
-= The value of RELDF predicted for a full quasi-Newton step (assuming
-NPRELDF &gt; 0). A full quasi-Newton step is actually taken when STPPAR
-= 0 (see above). If NPRELDF &lt; 0, this means that BGW computed the
-quantity -NPRELDF for use in the Singular Convergence test.</p>
+cases, such as when the Hessian has a negative eigenvalue.</li>
+<li>D*Step = the Euclidean norm of the step taken. (D denotes a scaling
+factor.)</li>
+<li>NPRELDF = The value of RELDF predicted for a full quasi-Newton step
+(assuming NPRELDF &gt; 0). A full quasi-Newton step is actually taken
+when STPPAR = 0 (see above). If NPRELDF &lt; 0, this means that BGW
+computed the quantity -NPRELDF for use in the Singular Convergence
+test.</li>
+</ul>
 <p>At the conclusion of the search, a message characterizing the outcome
 is written, along with final statistics on the objective function value,
 RELDX, PRELDF, NPRELDF, and the total number of function and gradient
@@ -595,9 +631,18 @@ getting smaller and smaller, yet none of the other conditions are
 applicable. This can be an indication of numerical difficulties in
 evaluating the objective function or gradient values, due to noise or
 extreme nonlinearity.</p>
-<p>A general discussion of stopping conditions appears in Bunch (2014).
-An updated chapter in the second edition of the <em>Handbook of Choice
-Modelling</em> is in preparation, as is a journal article.</p>
+<p>However, there is an important caveat: this system of stopping
+conditions is not foolproof. For problems with poor conditioning, it is
+possible for BGW to report favorable convergence at a point where the
+Hessian is singular. This is because the BGW algorithm never computes
+the full Hessian during the search, since doing so is often
+computationally intensive. Post-estimation analysis is therefore
+required, as described in the next section. BGW supports this through
+options that are available but are not the default (see vcHessianMethod
+in bgw_settings). Apollo addresses these issues directly in its
+post-estimation phase.</p>
+<p>A general discussion of stopping conditions appears in Bunch
+(2024).</p>
 </div>
 <div id="final-solution" class="section level2">
 <h2>Final solution</h2>
@@ -616,7 +661,9 @@ variance-covariance matrix can be computed. However, in some cases there
 are problems with the vcHessian (even if a favorable convergence
 condition is reported). The vcHessian may be singular, or there may have
 been problems computing the finite-difference vcHessian (if that is what
-was requested).</p>
+was requested). Because the BHHH matrix is an approximation, it can be
+non-singular even when the true Hessian is singular; to check the
+Hessian itself, use vcHessianMethod = “finiteDifferences”.</p>
 <p>In cases where a variance-covariance matrix has been computed, BGW
 provides an estimated upper bound on the reciprocal of Euclidean
 condition number of the vcHessian. Specifically, the condition number is
@@ -647,21 +694,296 @@ bgw_settings[[“vcHessianMethod”]]), and whether to write the betas at
 each iteration to a file (writeIter). The gradient and the scaling
 vector at each iteration can also be written to files (writeIterGradient
 and writeIterScaleVec), and the option userRequestModelObject returns a
-model object at betaStart without performing an estimation.</p>
+model object at betaStart without performing an estimation. The option
+mle_rho_type determines whether BGW works with the likelihoods
+(“rho_prob_mode”, the default) or with their logarithms
+(“rho_logProb_mode”). The second choice, called log mode, also requires
+calcR to return log-likelihoods; see “Very small likelihoods and log
+mode” below.</p>
+</div>
+<div id="panel-data" class="section level2">
+<h2>Panel data</h2>
+<p><strong>What is an observation?</strong> With panel data, the choices
+made by the same person are generally related, but different people are
+independent. The natural unit of observation is therefore the
+individual, and calcR returns one likelihood for each individual, <span class="math inline">\(L_n\)</span>.</p>
+<p><strong>When the choice matters.</strong> In the MNL model above, the
+choices are independent given <span class="math inline">\(\beta\)</span>, and the log-likelihood can be
+written as a sum over individuals or over choices:</p>
+<p><span class="math display">\[\sum_n log(L_n)=\sum_n\sum_t
+log(P_{y_{n,t}})\]</span></p>
+<p>So for this model calcR can return either the likelihoods <span class="math inline">\(L_n\)</span> or the choice probabilities <span class="math inline">\(P_{y_{n,t}}\)</span>. The log-likelihood and the
+estimates are the same. The Gauss-Newton/BHHH matrix is not the same,
+because it is computed from one gradient vector per observation:</p>
+<p><span class="math display">\[\text{by individual:
+}\;\sum_n\Big(\sum_t g_{n,t}\Big)\Big(\sum_t g_{n,t}\Big)&#39;\]</span>
+<span class="math display">\[\text{by choice: }\;\sum_n\sum_t
+g_{n,t}\,g_{n,t}&#39;\]</span></p>
+<p>where <span class="math inline">\(g_{n,t}=\partial\,
+log(P_{y_{n,t}})/\partial\beta\)</span>. The iterations and the default
+(BHHH) standard errors therefore differ somewhat. In a simulated example
+with 200 individuals and 10 choices each:</p>
+<table style="width:99%;">
+<colgroup>
+<col width="16%" />
+<col width="16%" />
+<col width="16%" />
+<col width="16%" />
+<col width="16%" />
+<col width="16%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>calcR returns</th>
+<th>Number of values</th>
+<th>Iterations</th>
+<th>Log-likelihood</th>
+<th>Estimates</th>
+<th>BHHH std. errors</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>choice probabilities <span class="math inline">\(P_{y_{n,t}}\)</span></td>
+<td>2000</td>
+<td>6</td>
+<td>-1919.84</td>
+<td>0.521, -0.492</td>
+<td>0.0312, 0.0311</td>
+</tr>
+<tr class="even">
+<td>individual likelihoods <span class="math inline">\(L_n\)</span></td>
+<td>200</td>
+<td>8</td>
+<td>-1919.84</td>
+<td>0.521, -0.492</td>
+<td>0.0310, 0.0332</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Models that must be estimated by individual.</strong> In many
+models for panel data, something that varies over people is shared by
+all of one person’s choices. In mixed logit this is a vector of random
+coefficients, and the likelihood is an average over <span class="math inline">\(R\)</span> simulation draws:</p>
+<p><span class="math display">\[L_n(\Omega)=\frac{1}{R}\sum_{r=1}^{R}\;\prod_{t=1}^{T_n}P_{y_{n,t}}(\beta_{r,n})\]</span></p>
+<p>where <span class="math inline">\(\beta_{r,n}\)</span> is draw <span class="math inline">\(r\)</span> of the coefficients for individual
+<span class="math inline">\(n\)</span>, and <span class="math inline">\(\Omega\)</span> contains the parameters of the
+distribution of <span class="math inline">\(\beta\)</span>, such as
+means and standard deviations. (It is <span class="math inline">\(\Omega\)</span> that is estimated, so <span class="math inline">\(\Omega\)</span> takes the place of <span class="math inline">\(\beta\)</span> as the parameter vector given to
+bgw_mle.) In a latent class model with <span class="math inline">\(S\)</span> classes, the average is over classes,
+weighted by the class probabilities <span class="math inline">\(\pi_{n,s}\)</span>:</p>
+<p><span class="math display">\[L_n(\beta)=\sum_{s=1}^{S}\pi_{n,s}\;\prod_{t=1}^{T_n}P_{y_{n,t}}(\beta_s)\]</span></p>
+<p>where <span class="math inline">\(\beta_s\)</span> contains the
+coefficients of class <span class="math inline">\(s\)</span>, and <span class="math inline">\(\beta\)</span> on the left stands for all of them
+together.</p>
+<p>Because the average is outside the product, <span class="math inline">\(log(L_n)\)</span> is not a sum of terms for the
+separate choices. For these models calcR must return one value per
+individual.</p>
+<p><strong>The consequence for the size of the likelihoods.</strong> A
+product of many probabilities is a very small number. If all <span class="math inline">\(J\)</span> alternatives are equally likely in each
+of <span class="math inline">\(T\)</span> choices, then <span class="math inline">\(L_n=(1/J)^T\)</span>. For <span class="math inline">\(J=3\)</span>:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Choices per person, <span class="math inline">\(T\)</span></th>
+<th>10</th>
+<th>100</th>
+<th>400</th>
+<th>700</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(L_n\)</span></td>
+<td>1.7e-05</td>
+<td>1.9e-48</td>
+<td>1.4e-191</td>
+<td>too small to represent</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(log(L_n)=-T\,log(J)\)</span></td>
+<td>-11</td>
+<td>-110</td>
+<td>-439</td>
+<td>-769</td>
+</tr>
+</tbody>
+</table>
+<p>The logarithms are ordinary numbers, but the likelihoods eventually
+become too small for the computer to use. Large choice sets have the
+same effect with fewer choices. This is the main reason for the option
+described next.</p>
+</div>
+<div id="very-small-likelihoods-and-log-mode" class="section level2">
+<h2>Very small likelihoods and log mode</h2>
+<p>By default, calcR returns the likelihoods <span class="math inline">\(L_n\)</span>, and BGW forms <span class="math inline">\(1/L_n^2\)</span> in its calculations. Numbers in a
+computer have a limited range, so this fails when <span class="math inline">\(log(L_n)\)</span> is below about -354, and <span class="math inline">\(L_n\)</span> itself becomes zero when <span class="math inline">\(log(L_n)\)</span> is below about -745. If this
+occurs at the starting values, bgw_mle stops with an error (when some
+<span class="math inline">\(L_n\)</span> is zero), or continues but is
+likely to make no progress (when <span class="math inline">\(1/L_n^2\)</span> overflows). In the second case it
+prints a note saying that some likelihoods are extremely small, if
+printLevel is 3 (the default).</p>
+<p><strong>Check the starting values first.</strong> Very small
+likelihoods are often a sign of poor starting values, for example
+parameters that are too large, so that the model gives almost zero
+probability to choices that were actually made. They can also be caused
+by errors in the model or the data. These problems should be corrected,
+and log mode does not correct them.</p>
+<p><strong>When small likelihoods are normal.</strong> As shown above,
+<span class="math inline">\(L_n\)</span> becomes very small when there
+are many choices per individual, even if the model and the starting
+values are good. To judge whether this is the explanation, compare <span class="math inline">\(log(L_n)\)</span> at the starting values with
+<span class="math inline">\(-T_n\,log(J)\)</span>, its value when all
+<span class="math inline">\(J\)</span> alternatives are equally likely.
+If it is close to this, the number of choices is the cause. If it is far
+below, the starting values are giving low probabilities to the choices
+that were made, and they should be reconsidered.</p>
+<p><strong>Log mode.</strong> For such models, version 0.1.6 introduced
+an option in which BGW works with <span class="math inline">\(log(L_n)\)</span> instead of <span class="math inline">\(L_n\)</span>. Two things are required:</p>
+<ul>
+<li>In bgw_settings, mle_rho_type = “rho_logProb_mode”.</li>
+<li>calcR must return <span class="math inline">\(log(L_n)\)</span>, and
+this must be confirmed with the argument calcR_type = “log_probability”.
+If calcJ is supplied, it must return derivatives of <span class="math inline">\(log(L_n)\)</span> (calcJ_type =
+“log_probability”).</li>
+</ul>
+<p>The function calcR should compute <span class="math inline">\(log(L_n)\)</span> directly. For the MNL model,
+<span class="math inline">\(log(L_n)=\sum_t log(P_{y_{n,t}})\)</span>.
+For mixed logit, first compute the log-likelihood for each draw, <span class="math inline">\(B_{n,r}=\sum_t
+log[P_{y_{n,t}}(\beta_{r,n})]\)</span>. Then, with <span class="math inline">\(m_n\)</span> the largest of these, <span class="math display">\[log(L_n)=m_n+log\Big(\frac{1}{R}\sum_r
+e^{B_{n,r}-m_n}\Big)\]</span> so that no very small number is ever
+formed. In Apollo, the workInLogs option does this.</p>
+<p>Computing <span class="math inline">\(L_n\)</span> first and then
+taking its logarithm does not help if <span class="math inline">\(L_n\)</span> is already zero.</p>
+<p>In the following example there are 20 individuals with 400 choices
+each. (An MNL model is used here to keep the example simple. As
+explained under “Panel data”, it could also be estimated by returning
+the choice probabilities, and log mode would not be needed. That
+alternative is not available for mixed logit or latent class
+models.)</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>  <span class="do">### Generate synthetic panel data</span></span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>  <span class="fu">set.seed</span>(<span class="dv">5</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>  N  <span class="ot">&lt;-</span> <span class="dv">20</span></span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  nT <span class="ot">&lt;-</span> <span class="dv">400</span></span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>  J  <span class="ot">&lt;-</span> <span class="dv">3</span></span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a>  id <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="dv">1</span><span class="sc">:</span>N, <span class="at">each=</span>nT)</span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a>  X  <span class="ot">&lt;-</span> <span class="fu">lapply</span>(<span class="dv">1</span><span class="sc">:</span>J, <span class="cf">function</span>(j) <span class="fu">matrix</span>(<span class="fu">rnorm</span>(<span class="dv">2</span><span class="sc">*</span>N<span class="sc">*</span>nT), <span class="at">ncol=</span><span class="dv">2</span>))</span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a>  U  <span class="ot">&lt;-</span> <span class="fu">sapply</span>(X, <span class="cf">function</span>(x) x<span class="sc">%*%</span><span class="fu">c</span>(<span class="fl">0.5</span>, <span class="sc">-</span><span class="fl">0.5</span>)) <span class="sc">-</span> <span class="fu">log</span>(<span class="sc">-</span><span class="fu">log</span>(<span class="fu">matrix</span>(<span class="fu">runif</span>(N<span class="sc">*</span>nT<span class="sc">*</span>J), <span class="at">ncol=</span>J)))</span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a>  Y  <span class="ot">&lt;-</span> U<span class="sc">==</span><span class="fu">apply</span>(U, <span class="at">MARGIN=</span><span class="dv">1</span>, <span class="at">FUN=</span>max)</span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a></span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a>  <span class="do">### Log-likelihood of each individual: a sum over the individual&#39;s choices</span></span>
+<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a>  logL <span class="ot">&lt;-</span> <span class="cf">function</span>(b){</span>
+<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a>    V <span class="ot">&lt;-</span> <span class="fu">sapply</span>(X, <span class="cf">function</span>(x) x<span class="sc">%*%</span>b)</span>
+<span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a>    <span class="fu">as.numeric</span>(<span class="fu">rowsum</span>(<span class="fu">rowSums</span>(Y<span class="sc">*</span>V) <span class="sc">-</span> <span class="fu">log</span>(<span class="fu">rowSums</span>(<span class="fu">exp</span>(V))), id))</span>
+<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a>  }</span>
+<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a>  b0 <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="at">b1=</span><span class="dv">0</span>, <span class="at">b2=</span><span class="dv">0</span>)</span>
+<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a>  <span class="fu">range</span>(<span class="fu">logL</span>(b0)) <span class="co"># all equal to -400*log(3)</span></span>
+<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a><span class="co">#&gt; [1] -439.4449 -439.4449</span></span></code></pre></div>
+<p>In the default mode the search cannot leave the starting values
+(printLevel is 1 here to keep the output short, so the note is not
+printed):</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>  m1 <span class="ot">&lt;-</span> <span class="fu">bgw_mle</span>(<span class="at">calcR=</span><span class="cf">function</span>(b) <span class="fu">exp</span>(<span class="fu">logL</span>(b)), <span class="at">betaStart=</span>b0,</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>                <span class="at">bgw_settings=</span><span class="fu">list</span>(<span class="at">printLevel=</span><span class="dv">1</span><span class="dt">L</span>, <span class="at">printFinalResults=</span><span class="cn">FALSE</span>))</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a><span class="co">#&gt; BGW is using FD derivatives for model Jacobian. (Caller did not provide derivatives.)</span></span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a><span class="co">#&gt; Valid user-provided bgw_setting names(s) detected...</span></span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a><span class="co">#&gt; bgw_settings[[&quot;printLevel&quot;]] is set to user-provided value (1).</span></span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a><span class="co">#&gt; bgw_settings[[&quot;printFinalResults&quot;]] is set to user-provided value (FALSE).</span></span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a><span class="co">#&gt;       BetaName InitialBeta(i) D(i)</span></span>
+<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a><span class="co">#&gt;     1       b1              0    0</span></span>
+<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a><span class="co">#&gt;     2       b2              0    0</span></span>
+<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a>  m1<span class="sc">$</span>message</span>
+<span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a><span class="co">#&gt; [1] &quot;***** Function evaluation limit (unfavorable) *****&quot;</span></span></code></pre></div>
+<p>In log mode the model is estimated without difficulty:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>  m2 <span class="ot">&lt;-</span> <span class="fu">bgw_mle</span>(<span class="at">calcR=</span>logL, <span class="at">betaStart=</span>b0, <span class="at">calcR_type=</span><span class="st">&quot;log_probability&quot;</span>,</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>                <span class="at">bgw_settings=</span><span class="fu">list</span>(<span class="at">mle_rho_type=</span><span class="st">&quot;rho_logProb_mode&quot;</span>, <span class="at">printLevel=</span><span class="dv">2</span><span class="dt">L</span>))</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a><span class="co">#&gt; BGW is using FD derivatives for model Jacobian. (Caller did not provide derivatives.)</span></span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a><span class="co">#&gt; Valid user-provided bgw_setting names(s) detected...</span></span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a><span class="co">#&gt; bgw_settings[[&quot;printLevel&quot;]] is set to user-provided value (2).</span></span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a><span class="co">#&gt; bgw_settings[[&quot;mle_rho_type&quot;]] is set to user-provided value (&quot;rho_logProb_mode&quot;).</span></span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a><span class="co">#&gt;       BetaName InitialBeta(i) D(i)</span></span>
+<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a><span class="co">#&gt;     1       b1              0    0</span></span>
+<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a><span class="co">#&gt;     2       b2              0    0</span></span>
+<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-15"><a href="#cb5-15" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-16"><a href="#cb5-16" tabindex="-1"></a><span class="co">#&gt;     it    nf     F            RELDF    PRELDF    RELDX    MODEL stppar</span></span>
+<span id="cb5-17"><a href="#cb5-17" tabindex="-1"></a><span class="co">#&gt;      0     1 8.788898309e+03</span></span>
+<span id="cb5-18"><a href="#cb5-18" tabindex="-1"></a><span class="co">#&gt;      1     3 8.769169527e+03 2.245e-03 1.128e-03 1.00e+00   G   0.00e+00</span></span>
+<span id="cb5-19"><a href="#cb5-19" tabindex="-1"></a><span class="co">#&gt;      2     4 8.749445308e+03 2.249e-03 1.130e-03 3.35e-01   G   0.00e+00</span></span>
+<span id="cb5-20"><a href="#cb5-20" tabindex="-1"></a><span class="co">#&gt;      3     7 7.882835495e+03 9.905e-02 9.730e-02 9.39e-01   S   1.02e-02</span></span>
+<span id="cb5-21"><a href="#cb5-21" tabindex="-1"></a><span class="co">#&gt;      4     8 7.711020019e+03 2.180e-02 1.874e-02 2.17e-01   S   0.00e+00</span></span>
+<span id="cb5-22"><a href="#cb5-22" tabindex="-1"></a><span class="co">#&gt;      5     9 7.701822873e+03 1.193e-03 1.062e-03 5.74e-02   S   0.00e+00</span></span>
+<span id="cb5-23"><a href="#cb5-23" tabindex="-1"></a><span class="co">#&gt;      6    10 7.701654857e+03 2.182e-05 2.120e-05 8.60e-03   S   0.00e+00</span></span>
+<span id="cb5-24"><a href="#cb5-24" tabindex="-1"></a><span class="co">#&gt;      7    11 7.701654666e+03 2.488e-08 2.549e-08 2.46e-04   S   0.00e+00</span></span>
+<span id="cb5-25"><a href="#cb5-25" tabindex="-1"></a><span class="co">#&gt;      8    12 7.701654665e+03 7.895e-11 8.320e-11 1.45e-05   S   0.00e+00</span></span>
+<span id="cb5-26"><a href="#cb5-26" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-27"><a href="#cb5-27" tabindex="-1"></a><span class="co">#&gt;        ***** Relative function convergence ***** </span></span>
+<span id="cb5-28"><a href="#cb5-28" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-29"><a href="#cb5-29" tabindex="-1"></a><span class="co">#&gt;        FUNCTION     7.701654665e+03  RELDX        1.447e-05 </span></span>
+<span id="cb5-30"><a href="#cb5-30" tabindex="-1"></a><span class="co">#&gt;        PRELDF       8.320e-11        NPRELDF      8.320e-11 </span></span>
+<span id="cb5-31"><a href="#cb5-31" tabindex="-1"></a><span class="co">#&gt;        func. evals  12               grad. evals  10 </span></span>
+<span id="cb5-32"><a href="#cb5-32" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-33"><a href="#cb5-33" tabindex="-1"></a><span class="co">#&gt;        vcHessianMethod = Gauss-Newton/BHHH </span></span>
+<span id="cb5-34"><a href="#cb5-34" tabindex="-1"></a><span class="co">#&gt;        Estimated upper bound on reciprocal of Euclidean condition number of vcHessian:  0.68614  </span></span>
+<span id="cb5-35"><a href="#cb5-35" tabindex="-1"></a><span class="co">#&gt;        (Reciprocal condition number = ratio of smallest singular value to largest singular value.)</span></span>
+<span id="cb5-36"><a href="#cb5-36" tabindex="-1"></a><span class="co">#&gt;        Value of unit roundoff = machine epsilon for comparison purposes:                2.220446e-16  </span></span>
+<span id="cb5-37"><a href="#cb5-37" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-38"><a href="#cb5-38" tabindex="-1"></a><span class="co">#&gt;       BetaName FinalBeta(i)    s.e.(i) t.rat.(0)        G(i)     D(i)</span></span>
+<span id="cb5-39"><a href="#cb5-39" tabindex="-1"></a><span class="co">#&gt;     1       b1    0.4959427 0.01431336  34.64893 0.002838278 70.60819</span></span>
+<span id="cb5-40"><a href="#cb5-40" tabindex="-1"></a><span class="co">#&gt;     2       b2   -0.5101605 0.01770487 -28.81469 0.003088185 62.44458</span></span></code></pre></div>
+<p><strong>Which mode to use.</strong> The log-likelihood being
+maximized, its gradient, and the Gauss-Newton/BHHH matrix are the same
+in both modes. However, BGW also maintains an approximation to the rest
+of the Hessian, and this is updated differently in the two modes. The
+iterations can therefore differ, and in models with more than one local
+maximum (for example, latent class models) the two modes can stop at
+different ones, with neither mode being the better one in all cases. For
+such models it is good practice to use several sets of starting values
+in either mode, and to compare the final log-likelihoods.</p>
+<p>Models with random coefficients (mixed logit, for example) need
+particular care when they are estimated by simulation. Standard
+deviations should not be started at exactly zero: the derivatives with
+respect to them are then close to zero, which can lead to very large
+first steps and false convergence. We recommend small non-zero values,
+such as 0.01. The sign of a standard deviation has no meaning in itself,
+but with a finite number of draws the two signs give slightly different
+log-likelihoods, and solutions with different signs can be separate
+local maxima. It is therefore good practice to compare the results from
+several sets of starting values.</p>
+<p><strong>Likelihoods greater than one.</strong> For models with
+continuous outcomes, <span class="math inline">\(L_n\)</span> is a
+probability density, and it can be greater than one. Very large values
+of <span class="math inline">\(L_n\)</span> cause the same kind of
+difficulty as very small ones in the default mode (when <span class="math inline">\(log(L_n)\)</span> is above about 354), and log
+mode can be used in the same way. In log mode, bgw_mle gives a warning
+when all the values returned by calcR at the starting values are
+positive. This can be correct for densities, but otherwise it suggests
+that calcR is returning <span class="math inline">\(L_n\)</span> rather
+than <span class="math inline">\(log(L_n)\)</span>.</p>
+<p><strong>Constants.</strong> In both modes, bgw_mle uses the values
+returned by calcR as they are. If calcR leaves out constant terms of the
+log-likelihood, the estimates and standard errors are not affected, but
+the reported log-likelihood also leaves them out, and it should not be
+compared with that of a model that includes them.</p>
 </div>
 <div id="references" class="section level2">
 <h2>References</h2>
 <ul>
-<li>Bunch, D. (2014) Numerical methods for optimization-based model
-estimation and inference, <em>Handbook of Choice Modelling</em>, S. Hess
-and A. Daly, eds., Edward Elgar, Cheltenham UK, Chapter 23,
-565-598.<br />
-</li>
+<li>Bunch, D. (2024) Numerical methods for optimization-based model
+estimation and inference, <em>Handbook of Choice Modelling</em>, 2nd
+edition, S. Hess and A. Daly, eds., Edward Elgar, Cheltenham UK, Chapter
+21, 594-629.</li>
 <li>Bunch, D.; Gay, D. and Welsch, R. (1993), Algorithm 717-Subroutines
 for maximum likelihood and quasi-likelihood estimation of parameters in
 nonlinear regression models, <em>ACM Transactions on Mathematical
-Software</em>, <strong>19 (1)</strong>, 109–130,
-&lt;doi.org/10.1145/151271.151279&gt;</li>
+Software</em>, <strong>19 (1)</strong>, 109–130, <a href="https://doi.org/10.1145/151271.151279" class="uri">https://doi.org/10.1145/151271.151279</a></li>
 <li>Dennis, J.; Gay D. and Welsch, R. (1981), An adaptive nonlinear
 least-squares algorithm, <em>ACM Transactions on Mathematical
 Software</em>, <strong>7 (3)</strong>, 348–68.</li>
@@ -672,7 +994,7 @@ quasi-likelihood for nonlinear exponential family regression models,
 <li>Hess, S. and Palma, D. (2019), Apollo: a flexible, powerful and
 customisable freeware package for choice model estimation and
 application, <em>Journal of Choice Modelling</em>, <strong>32</strong>,
-&lt;doi.org/10.1016/j.jocm.2019.100170&gt;</li>
+<a href="https://doi.org/10.1016/j.jocm.2019.100170" class="uri">https://doi.org/10.1016/j.jocm.2019.100170</a></li>
 <li>Train, K. (2009) <em>Discrete Choice Methods with Simulation</em>,
 2nd edition. New York, New York. Cambridge University Press. ISBN
 978-0-521-76655-5</li>

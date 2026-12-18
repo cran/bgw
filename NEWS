@@ -3,6 +3,42 @@ THIS IS THE CHANGELOG OF THE "bgw" PACKAGE
 Note that this approach to documenting changes could be changed, depending
 on advice or input from CRAN or others
 
+    CHANGES IN VERSION 0.1.6 (2026-12-17)
+
+  * [1] New option for very small (or very large) likelihoods, called log mode.
+  By default bgw works with the likelihoods R_i returned by calcR, and forms
+  1/R_i^2, which overflows when log(R_i) is below about -354. This can happen
+  when R_i is the likelihood of an individual with many choices in a discrete
+  choice model, and bgw then could not estimate the model. With
+  bgw_settings = list(mle_rho_type = "rho_logProb_mode"), bgw works with
+  log(R_i) instead, and 1/R_i^2 is never formed. The default,
+  "rho_prob_mode", gives the same results as version 0.1.5.
+  In log mode with printLevel = 3 (the default), bgw prints a note if all the
+  values returned by calcR at the starting values are positive, because calcR may
+  then be returning R_i rather than log(R_i). (Positive values can be correct when
+  R_i is a density.)
+
+  * [2] New argument calcR_type in bgw_mle, which says what calcR returns:
+  "probability" (R_i) or "log_probability" (log(R_i)). In log mode calcR must
+  return log(R_i), and calcJ (if supplied) derivatives of log(R_i);
+  calcR_type = "log_probability" is then required. In the default mode it can be
+  omitted, and "log_probability" is an error. The argument was added at the end
+  of the argument list, so existing calls are unaffected.
+
+  * [3] In the default mode, bgw now prints a note if likelihoods at the starting
+  values are so small that 1/R_i^2 overflows. This is often caused by poor
+  starting values, which log mode does not correct. The note is printed only with
+  printLevel = 3 (the default, and the most verbose level).
+
+  * [4] Internal changes were made to the Fortran code to accommodate having two
+  MLE modes ("probability mode", the default, and "log mode") rather than one.
+
+  * [5] Documentation: the help for bgw_mle has a new subsection on the two modes,
+  and an example. The vignette has new sections, "Panel data" and "Very small
+  likelihoods and log mode" (with a worked example). Its notation has been
+  revised, and it explains why the help uses R_i for the likelihood of an
+  observation.
+
     CHANGES IN VERSION 0.1.5 (2026-11-10)
 
   * [1] During a detailed review and testing using Apollo models and datasets,

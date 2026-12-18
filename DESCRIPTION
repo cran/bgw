@@ -1,14 +1,14 @@
 Package: bgw
 Type: Package
 Title: Bunch-Gay-Welsch Statistical Estimation
-Version: 0.1.5
+Version: 0.1.6
 Authors@R: c(
     person("David S.", "Bunch", email="dsbunch@ucdavis.edu", role=c("aut","cre"),
     comment=c(ORCID="0000-0001-8728-7072")),
     person("David M.", "Gay", email="dmg@acm.org", role=c("ctb")),
     person("Roy E.", "Welsch", email="rwelsch@mit.edu", role=c("ctb")),
     person("Stephane", "Hess", email="S.Hess@leeds.ac.uk", role="ctb"),
-    person("David", "Palma", email="D.Palma@leeds.ac.uk", role="ctb"))
+    person("David", "Palma", email="david.palma@uab.cat", role="ctb"))
 Maintainer: David S. Bunch <dsbunch@ucdavis.edu>
 Description: Performs statistical estimation and inference-related computations
    by accessing and executing modified versions of 'Fortran' subroutines 
@@ -54,6 +54,6 @@ Author: David S. Bunch [aut, cre] (ORCID:
   David Palma [ctb]
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.1
-Packaged: 2026-11-10 21:24:21 UTC; dsbunch
+Packaged: 2026-12-17 20:22:17 UTC; dsbunch
 Repository: CRAN
-Date/Publication: 2026-11-10 22:20:17 UTC
+Date/Publication: 2026-12-18 00:21:17 UTC

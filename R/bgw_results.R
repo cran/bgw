@@ -128,15 +128,16 @@ bgw_buildModel <- function(iv, v, beta, betaStart, p, n, bgw_settings, hasAnalyt
 #' @param p Number of parameters.
 #' @param hasAnalyticGrad Logical. Whether the caller supplied calcJ.
 #' @param calcJ_type The calcJ_type in use (NULL if calcJ was not supplied).
-#' @param evalCalcR Function: calcR evaluated at a parameter vector in x order.
+#' @param evalCalcR Function: R_i at a parameter vector in x order, or log(R_i) in log mode.
 #' @param evalCalcJ Function: calcJ evaluated at a parameter vector in x order.
 #' @param orient_calcJ Function: checks a calcJ result and returns it as p x n.
 #' @param silent Logical.
+#' @param logMode Logical. Whether evalCalcR returns log(R_i) (mle_rho_type = "rho_logProb_mode").
 #'
 #' @return n x p matrix whose row i is d log(R_i) / d beta.
 #' @noRd
 bgw_indLevelGradients <- function(x, beta, v, d_index_v, n, p, hasAnalyticGrad, calcJ_type,
-                                  evalCalcR, evalCalcJ, orient_calcJ, silent) {
+                                  evalCalcR, evalCalcJ, orient_calcJ, silent, logMode) {
   # 7 November 2026: individual-level gradients, returned as an n x p matrix
   # whose row i is d log(R_i) / d beta, at the final beta. They are computed
   # here, after the estimation loop, using local copies only, so requesting
@@ -146,30 +147,32 @@ bgw_indLevelGradients <- function(x, beta, v, d_index_v, n, p, hasAnalyticGrad, 
     J_final <- evalCalcJ(x)
     J_final <- t(orient_calcJ(J_final))            # n x p
     if (calcJ_type == "probability") {
+      # (not in log mode)
       J_final <- J_final / P_final                 # dR_i -> dlog(R_i): row i divided by R_i
     }
   } else {
-    # Forward differences of R at the final x, with the same step size
+    # Forward differences of R (log(R) in log mode) at the final x, with the same step size
     # as the finite-difference branch in the estimation loop.
     J_final <- matrix(NA_real_, nrow = n, ncol = p)
+    unusable <- function(P) if (logMode) any(!is.finite(P)) else any(is.na(P))
     d_final <- v[d_index_v]
     for (k in 1:p) {
       xx <- x
       hk <- v[bgw_v_index$dltfdj]*max(abs(x[k]), 1/d_final[k])
       xx[k] <- x[k] + hk
       Pk <- as.numeric(evalCalcR(xx))
-      if (any(is.na(Pk))) {
+      if (unusable(Pk)) {
         # Try a step in the other direction before giving up on this component.
         hk <- -hk
         xx[k] <- x[k] + hk
         Pk <- as.numeric(evalCalcR(xx))
       }
-      if (!any(is.na(Pk))) J_final[, k] <- (Pk - P_final)/hk
+      if (!unusable(Pk)) J_final[, k] <- (Pk - P_final)/hk
     }
     if (any(is.na(J_final)) && !silent) {
       cat("\nWarning: some individual-level gradients could not be computed (NA).\n")
     }
-    J_final <- J_final / P_final                   # dR_i -> dlog(R_i)
+    if (!logMode) J_final <- J_final / P_final     # dR_i -> dlog(R_i)
   }
   dimnames(J_final) <- list(NULL, names(beta))
   return(J_final)
@@ -183,7 +186,7 @@ bgw_indLevelGradients <- function(x, beta, v, d_index_v, n, p, hasAnalyticGrad, 
 #' @param x Starting parameter vector, in x order.
 #' @param beta Starting parameter vector, with any names.
 #' @param betaStart Starting parameter vector, as supplied.
-#' @param Prob Result of calcR at betaStart.
+#' @param Prob R_i at betaStart, or log(R_i) in log mode.
 #' @param iv BGW internal vector of integer values, after setup.
 #' @param v BGW internal vector of numeric values, after setup.
 #' @param n Number of residuals.
@@ -191,15 +194,16 @@ bgw_indLevelGradients <- function(x, beta, v, d_index_v, n, p, hasAnalyticGrad, 
 #' @param bgw_settings List of final settings.
 #' @param hasAnalyticGrad Logical. Whether the caller supplied calcJ.
 #' @param calcJ_type The calcJ_type in use (NULL if calcJ was not supplied).
-#' @param evalCalcR Function: calcR evaluated at a parameter vector in x order.
+#' @param evalCalcR Function: R_i at a parameter vector in x order, or log(R_i) in log mode.
 #' @param evalCalcJ Function: calcJ evaluated at a parameter vector in x order.
 #' @param orient_calcJ Function: checks a calcJ result and returns it as p x n.
 #' @param silent Logical.
+#' @param logMode Logical. Whether evalCalcR returns log(R_i) (mle_rho_type = "rho_logProb_mode").
 #'
 #' @return List: the model object, without its class.
 #' @noRd
 bgw_startModel <- function(x, beta, betaStart, Prob, iv, v, n, p, bgw_settings, hasAnalyticGrad,
-                           calcJ_type, evalCalcR, evalCalcJ, orient_calcJ, silent) {
+                           calcJ_type, evalCalcR, evalCalcJ, orient_calcJ, silent, logMode) {
   # The scale vector sets the finite-difference step size, as at the start of an estimation.
   d_index_v <- iv[bgw_iv_index$d]:(iv[bgw_iv_index$d] + p - 1)
   if (bgw_settings$scalingMethod == "userScaling") {
@@ -210,7 +214,7 @@ bgw_startModel <- function(x, beta, betaStart, Prob, iv, v, n, p, bgw_settings, 
 
   # G is n x p, and row i is d log(R_i) / d beta.
   G <- bgw_indLevelGradients(x, beta, v, d_index_v, n, p, hasAnalyticGrad, calcJ_type, evalCalcR,
-                             evalCalcJ, orient_calcJ, silent)
+                             evalCalcJ, orient_calcJ, silent, logMode)
 
   hessianMethodUsed <- "None"
   recipCond         <- -1
@@ -257,7 +261,7 @@ bgw_startModel <- function(x, beta, betaStart, Prob, iv, v, n, p, bgw_settings, 
   model$message         <- paste0("Model object returned at betaStart without estimation (",
                                   requestedBy, ")")
   model$betaStop        <- beta
-  model$finalLL         <- sum(log(as.numeric(Prob)))
+  model$finalLL         <- if (logMode) sum(as.numeric(Prob)) else sum(log(as.numeric(Prob)))
   model$iterations      <- 0
   model$functionEvals   <- 1
   model$gradient        <- unname(-colSums(G))
